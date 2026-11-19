@@ -1,5 +1,6 @@
 import { GROUPS } from "../../shared/services.js";
 import { normalizeRef, parsePassages } from "../../shared/siri.js";
+import { findOfficialStopCandidates } from "../../shared/idfm.js";
 
 const PRIM = "https://prim.iledefrance-mobilites.fr/marketplace";
 const allowed = new Set(GROUPS.map(g => g.id));
@@ -25,24 +26,6 @@ async function primFetch(url, env) {
     throw err;
   }
   return response.json();
-}
-
-function candidatesFromNavitia(data) {
-  const candidates = [];
-  for (const item of data.places || []) {
-    const point = item.stop_point || (item.embedded_type === "stop_point" ? item[item.embedded_type] : null);
-    if (!point) continue;
-    const id = point.id || item.id || "";
-    const m = String(id).match(/(?:^|:)IDFM:([0-9]+)$/i);
-    if (!m) continue;
-    const ref = normalizeRef(`IDFM:${m[1]}`);
-    const name = point.name || item.name || "Arrêt sans nom";
-    const municipality = point.administrative_regions?.[0]?.name || "";
-    if (ref && !candidates.some(c => c.ref === ref)) {
-      candidates.push({ ref, name, municipality, navitiaId: id });
-    }
-  }
-  return candidates.slice(0, 40);
 }
 
 async function cached(request, ctx, ttl, producer) {
@@ -106,14 +89,14 @@ export default {
       if (url.pathname === "/api/discover") {
         const group = GROUPS.find(g => g.id === url.searchParams.get("group"));
         if (!group) return problem("GROUPE_INCONNU", 404);
-        return await cached(request, ctx, 3600, async () => {
-          const api = new URL(PRIM + "/v2/navitia/places");
-          api.searchParams.set("q", group.search);
-          api.searchParams.set("count", "50");
-          api.searchParams.append("type[]", "stop_point");
-          const data = await primFetch(api.toString(), env);
-          return json({ candidates: candidatesFromNavitia(data),
-            note: "Candidats Navitia non certifiés comme quais PRIM : contrôler ligne et sens." }, 200, 3600);
+        return await cached(request, ctx, 21600, async () => {
+          const result = await findOfficialStopCandidates(group);
+          return json({
+            group: group.id, checkedAt: new Date().toISOString(),
+            source: "IDFM Open Data arrets-lignes + arrets",
+            ...result,
+            note: "Identifiants ArR issus du référentiel IDFM pour la ligne indiquée ; SENS NON CERTIFIE : vérifier les destinations via /api/passages avant d'enregistrer."
+          }, 200, 21600);
         });
       }
       if (url.pathname === "/api/passages") {
