@@ -7,10 +7,10 @@
 - 175 · Soljenitsyne → Les Bruyères : `IDFM:71427`
 - 175 · Courbevoie – Europe → Porte de Saint-Cloud : `IDFM:471433` (**candidat**)
 - 178 · Europe → La Défense : `IDFM:72120`
-- 163 · Plaisance → Porte de Clichy : candidats `IDFM:26967` et `IDFM:483464`
-- 163 · Plaisance → Nanterre – Préfecture RER : mêmes deux candidats
+- 163 · Plaisance → Porte de Clichy : `IDFM:483464`
+- 163 · Plaisance → Nanterre – Préfecture RER : `IDFM:483464`
 
-Les références candidates ne sont pas encore certifiées pour le sens demandé. Les deux cartes Plaisance consultent les deux quais et filtrent localement la destination, sans attribuer arbitrairement un sens à un identifiant. Aucun horaire n'est simulé.
+Les références candidates ne sont pas encore certifiées pour le sens demandé. Les deux cartes Plaisance consultent uniquement `IDFM:483464` via `/api/libre?line=163&ref=IDFM:483464`, en mutualisant la requête et en filtrant localement la destination. Si ce quai ne renvoie aucun passage pour l'un des sens, la carte correspondante reste vide. Aucun horaire n'est simulé.
 
 ## API
 
