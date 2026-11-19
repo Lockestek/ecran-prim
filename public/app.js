@@ -38,7 +38,9 @@ async function getJSON(path) {
 function renderGroup(group) {
   const card = el("article", "stop-card");
   const top = el("div", "stop-top");
-  top.append(el("div", "line", group.line));
+  const lineBadge = el("div", "line", group.line);
+  lineBadge.dataset.line = group.line;
+  top.append(lineBadge);
   const desc = el("div");
   desc.append(el("h2", "stop-name", group.stop), el("span", "meta", "Arrêt " + group.stop));
   top.append(desc);

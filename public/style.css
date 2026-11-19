@@ -18,6 +18,11 @@ button:disabled { opacity: .5; cursor: wait; }
 .stop-card { background: #152238; border: 1px solid #2d405d; border-radius: 15px; overflow: hidden; min-width: 0; }
 .stop-top { padding: 18px 19px 11px; display: flex; align-items: center; gap: 14px; }
 .line { font-size: 1.38rem; font-weight: 800; background: #e7f2ff; color: #123457; border-radius: 9px; width: 60px; height: 47px; display: grid; place-items: center; flex-shrink: 0; }
+/* Couleurs officielles IDFM : GTFS routes.txt (route_color, route_text_color),
+   lignes C01185 (163), C01196 (175), C01199 (178). */
+.line[data-line="163"] { background: #DC9600; color: #000000; }
+.line[data-line="175"],
+.line[data-line="178"] { background: #0055C8; color: #FFFFFF; }
 .stop-name { font-size: 1.16rem; font-weight: 700; margin: 0 0 3px; }
 .meta { color: #9eb3ce; font-size: .82rem; }
 .direction { padding: 12px 19px 16px; border-top: 1px solid #2b3c53; }

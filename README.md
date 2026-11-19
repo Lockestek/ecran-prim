@@ -26,6 +26,11 @@ Ouvrir l'adresse locale indiquée par Wrangler. Dans chaque carte, déplier **Co
 
 La recherche utilise désormais les jeux publics IDFM `arrets-lignes` et `arrets` (sans souscription Navitia). Si ces données sont indisponibles, saisir les `MonitoringRef` manuellement. Chaque carte correspond désormais à **un seul sens**. Les deux cartes 163 ont des références de quai indépendantes. Au premier chargement, si elles ne disposent pas encore d'un réglage propre, elles récupèrent chacune l'ancienne configuration locale de `163-plaisance` ; la modifier ensuite sur une carte n'affecte pas l'autre.
 
+## Couleurs des lignes
+Les pastilles des bus reprennent les couleurs officielles du GTFS IDFM (champs `route_color` et `route_text_color` de `routes.txt`) : ligne 163 = `#DC9600` / texte noir `#000000` ; lignes 175 et 178 = `#0055C8` / texte blanc `#FFFFFF`. La feuille `public/style.css` contient ces valeurs, uniquement pour les numéros de ligne.
+
+Source : [copie du GTFS IDFM — routes.txt](https://github.com/setec-labs/hackaviz-2026/blob/main/data/input/IDFM-gtfs-0511/routes.txt) (identifiants `C01185`, `C01196`, `C01199`).
+
 ## Déployer sur Cloudflare
 ```sh
 npx wrangler login
