@@ -33,7 +33,16 @@ test("les cinq cartes passent par /api/libre, filtrent les sens et mutualisent P
     "175|IDFM:71427": [makeVisit("Les Bruyères")],
     "175|IDFM:471433": [makeVisit("Porte de Saint-Cloud"), makeVisit("Porte de Saint-Cloud", "cancelled")],
     "178|IDFM:72120": [makeVisit("La Défense")],
-    "163|IDFM:483464": [makeVisit("Porte de Clichy"), makeVisit("Nanterre – Préfecture RER")]
+    // Réponse réelle de PRIM : destinationDisplay abrégée, nom complet présent.
+    "163|IDFM:483464": [
+      {
+        ...makeVisit("Pte de Clichy"),
+        destinationDisplay: "Pte de Clichy",
+        destinationName: "Porte de Clichy",
+        directionName: "Porte de Clichy"
+      },
+      makeVisit("Nanterre – Préfecture RER")
+    ]
   };
   const fetch = async path => {
     routes.push(path);
