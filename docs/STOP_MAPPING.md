@@ -33,8 +33,10 @@ Si `candidates=[]`, examiner d'abord `diagnostics.lineStopsReturned` et `diagnos
 | 175-soljenitsyne | STIF:Line::C01196: | Soljenitsyne | Les Bruyères | **À identifier** |
 | 175-courbevoie-europe | STIF:Line::C01196: | Courbevoie – Europe | Porte de Saint-Cloud | **À identifier** |
 | 178-europe | STIF:Line::C01199: | Europe | La Défense uniquement | `IDFM:72120` et `IDFM:36863` : passages observés par l'utilisateur le 19/11/2026 |
-| 163-plaisance-clichy | STIF:Line::C01185: | Plaisance | Porte de Clichy | **À identifier pour ce sens** |
-| 163-plaisance-nanterre | STIF:Line::C01185: | Plaisance | Nanterre – Préfecture RER | **À identifier pour ce sens** |
+| 163-plaisance-clichy | STIF:Line::C01185: | Plaisance | Porte de Clichy | `STIF:StopPoint:Q:483464:` — passages observés le 19/11/2026 |
+| 163-plaisance-nanterre | STIF:Line::C01185: | Plaisance | Nanterre – Préfecture RER | `STIF:StopPoint:Q:26967:` — passages observés le 19/11/2026 |
+
+Pour Plaisance, les réponses `/api/libre` fournies le 19/11/2026 confirment la ligne `STIF:Line::C01185:` et les directions : `IDFM:483464` → `Pte de Clichy` (`directionName: Porte de Clichy`) ; `IDFM:26967` → `Nant.pref. RER` (`directionName: Nanterre - Préfecture RER`). La correspondance directionnelle opérationnelle est ainsi vérifiée, sans prétendre à une vérification physique sur place.
 
 Les références de **lignes** viennent des pages publiques Bonjour RATP et doivent être revérifiées à l'intégration PRIM :
 - https://www.bonjour-ratp.fr/lignes-bus/ratp-cap-boucle-nord-de-seine-ligne-175-c01196/
