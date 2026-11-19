@@ -74,6 +74,12 @@ test("les cinq cartes passent par /api/libre, chaque sens de Plaisance interroge
   assert.equal(board.children.length,5);
   assert.equal(routes.filter(r=>r.startsWith("/api/libre?")).length,5);
   assert.equal(routes.filter(r=>r.startsWith("/api/passages?")).length,0);
+  const urls175 = routes.filter(r=>r.includes("line=175")).map(r=>new URL(r,"https://test.invalid"));
+  assert.equal(urls175.length, 2);
+  assert.deepEqual(urls175.map(u=>u.searchParams.get("ref")).sort(), ["IDFM:471433", "IDFM:71427"]);
+  assert.deepEqual(GROUPS.filter(g=>g.line==="175").map(g=>g.refs),
+    [["IDFM:71427"], ["IDFM:471433"]]);
+  assert.ok(GROUPS.filter(g=>g.line==="175").every(g=>g.refStatus !== "candidate"));
   const urls163 = routes.filter(r=>r.includes("line=163")).map(r=>new URL(r,"https://test.invalid"));
   assert.equal(urls163.length,2);
   assert.deepEqual(urls163.map(u=>u.searchParams.get("ref")).sort(), ["IDFM:26967","IDFM:483464"]);
