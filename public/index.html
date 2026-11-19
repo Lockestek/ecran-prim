@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c1727">
+  <title>Écran PRIM — mes bus</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <div>
+        <p class="eyebrow">Île-de-France · Bus</p>
+        <h1>Mes prochains passages</h1>
+        <p class="intro">Quatre arrêts, six directions. Données PRIM ; aucun horaire simulé.</p>
+      </div>
+      <div class="controls">
+        <span id="clock" aria-label="Heure actuelle"></span>
+        <button id="refresh" type="button">Actualiser</button>
+      </div>
+    </header>
+    <p class="notice" id="notice" role="status">Chargement de la configuration…</p>
+    <section id="board" class="board" aria-label="Horaires des bus"></section>
+    <footer>
+      Source des prochains passages : Île-de-France Mobilités / PRIM.
+      Horaires estimés non garantis. Affichage indépendant, non affilié à IDFM.
+    </footer>
+  </main>
+</body>
+</html>
