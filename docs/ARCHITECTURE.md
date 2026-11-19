@@ -20,10 +20,10 @@ Tableau simple des 6 directions de bus définies dans `shared/services.js`, insp
 
 ### Hypothèses et limites
 - Le nom du terminus peut varier selon les courses partielles. Les règles de correspondance sont centralisées dans `shared/services.js` et doivent être contrôlées sur des données réelles.
-- `/api/discover` utilise la recherche `places` Navitia de PRIM. Ses références sont des **candidats**, pas la preuve qu'un arrêt ArR correspond au bon quai : vérifier sur PRIM et en regardant les destinations réelles.
+- `/api/discover` exploite l'Open Data officiel IDFM : `arrets-lignes` (stop_id par route_id) et `arrets` (ArRId par commune). Les références sont des **codes de quais correspondant à la ligne**, mais la **direction précise** reste à vérifier avec les passages PRIM. Si l'Open Data est indisponible, le service renvoie une erreur explicite.
 - Le Worker ne récupère pas d'horaires théoriques hors ligne : absence de réponses = état vide explicite.
 - Pas de suivi des perturbations, favorite, sauvegarde cloud ni PWA à ce stade.
-- L'API Navitia peut nécessiter une souscription différente de StopMonitoring selon le compte PRIM.
+- La recherche des identifiants physiques par Open Data ne nécessite plus l'accès à l'API Navitia ; seule la récupération des prochains passages nécessite la clé PRIM.
 
 ## Références
 - https://prim.iledefrance-mobilites.fr/fr/apis/idfm-ivtr-requete_unitaire
@@ -42,3 +42,11 @@ L'utilisateur a fourni la réponse JSON de `/api/diagnostics` : `keyConfigured: 
 **Étape suivante** : consulter `/api/discover?group=175-soljenitsyne`, `/api/discover?group=175-courbevoie-europe`, `/api/discover?group=178-europe` et `/api/discover?group=163-plaisance`, confronter les références candidates aux référentiels IDFM et tester `/api/passages` pour chaque quai. Ne pas activer de références non validées par défaut.
 
 **Vigilance quota** : si 6 références sont interrogées toutes les 180 secondes en continu pendant 24 heures et que le cache expire entre deux rafraîchissements, cela peut consommer jusqu'à 2 880 requêtes PRIM/jour. Vérifier le quota réel attribué à la clé (les comptes avec limite de 1 000/jour seraient insuffisants), adapter l'actualisation ou demander une hausse de quota avant un écran permanent.
+
+## Identifiants GTFS relevés (enquête du 19/11/2026)
+
+- Soljenitsyne : `parent_station=IDFM:71427`, plateformes `28786`, `29007`, `37781`.
+- Courbevoie – Europe / Europe : `parent_station=IDFM:72120`, plateformes `36808`, `36863`, `39426`, `39427`, `420557`, `471433`.
+- Plaisance (La Garenne-Colombes) : `parent_station=IDFM:73876`, plateformes `26967` et `483464`.
+
+Ces données proviennent d'une copie publique du fichier `stops.txt` GTFS IDFM dans `setec-labs/hackaviz-2026`. Les plateformes listées sous un parent ne desservent **pas nécessairement toutes** chacune des lignes. Le mapping précis ligne/quai/direction se fait par `/api/discover` et validation `/api/passages`. Lire `docs/STOP_MAPPING.md`.
