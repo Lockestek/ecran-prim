@@ -22,9 +22,15 @@ cp .env.example .dev.vars
 npm run dev
 ```
 
-Ouvrir l'adresse locale indiquée par Wrangler. Dans chaque carte, déplier **Configurer les identifiants PRIM**, lancer **Chercher les quais IDFM**, sélectionner les bons quais (ou saisir les références), puis enregistrer. Les références sont conservées dans le stockage local de ce navigateur et ne sont **pas** synchronisées entre appareils.
+Ouvrir l'adresse locale indiquée par Wrangler. Les références PRIM sont désormais **définies dans le code** (`shared/services.js`) et ne sont plus modifiables depuis la page. Le panneau « Configurer les identifiants PRIM » et la recherche interactive de quais ont été retirés de l'interface.
 
-La recherche utilise désormais les jeux publics IDFM `arrets-lignes` et `arrets` (sans souscription Navitia). Si ces données sont indisponibles, saisir les `MonitoringRef` manuellement. Chaque carte correspond désormais à **un seul sens**. Les deux cartes 163 ont des références de quai indépendantes. Au premier chargement, si elles ne disposent pas encore d'un réglage propre, elles récupèrent chacune l'ancienne configuration locale de `163-plaisance` ; la modifier ensuite sur une carte n'affecte pas l'autre.
+Références confirmées par des passages PRIM observés le 19/11/2026 :
+- `175-soljenitsyne` → `IDFM:71427` (Les Bruyères)
+- `178-europe` → `IDFM:72120` (La Défense)
+
+Pour les trois autres cartes (`175-courbevoie-europe`, `163-plaisance-clichy`, `163-plaisance-nanterre`), aucune référence n'a encore été validée. Elles restent visibles, indiquent « Identifiant PRIM non validé » et **ne déclenchent aucun appel PRIM**. Les anciennes valeurs du `localStorage` sont ignorées, sans être supprimées. Pour ajouter une nouvelle référence, modifier le tableau `refs` de la carte concernée dans `shared/services.js` et redéployer le Worker. Les routes techniques `/api/discover` et `/api/passages` restent disponibles pour les investigations.
+
+Les identifiants `IDFM:<numéro>` sont convertis par `normalizeRef` en `STIF:StopPoint:Q:<numéro>:` lors de l'appel PRIM, conformément au comportement qui a été testé.
 
 ## Couleurs des lignes
 Les pastilles des bus reprennent les couleurs officielles du GTFS IDFM (champs `route_color` et `route_text_color` de `routes.txt`) : ligne 163 = `#DC9600` / texte noir `#000000` ; lignes 175 et 178 = `#0055C8` / texte blanc `#FFFFFF`. La feuille `public/style.css` contient ces valeurs, uniquement pour les numéros de ligne.

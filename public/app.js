@@ -19,22 +19,10 @@ function el(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
+// Références définies dans shared/services.js (transmises par /api/config).
+// Le localStorage n'a plus d'effet sur les identifiants de quais.
 function refsFor(group) {
-  try {
-    const saved = localStorage.getItem("ecran-prim:" + group.id);
-    // Chaque sens de la 163 dispose de sa propre configuration. En l'absence
-    // d'une valeur propre, reprendre l'ancienne valeur commune sans l'effacer.
-    const legacy = group.id.startsWith("163-plaisance-")
-      ? localStorage.getItem("ecran-prim:163-plaisance")
-      : null;
-    const stored = JSON.parse(saved ?? legacy ?? "[]");
-    return Array.isArray(stored) ? [...new Set(stored.filter(Boolean))] : [];
-  } catch { return []; }
-}
-function saveRefs(group, text) {
-  const refs = [...new Set(text.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
-  localStorage.setItem("ecran-prim:" + group.id, JSON.stringify(refs));
-  return refs;
+  return Array.isArray(group.refs) ? [...new Set(group.refs.filter(Boolean))] : [];
 }
 async function getJSON(path) {
   const response = await fetch(path, { cache: "no-store" });
@@ -57,62 +45,14 @@ function renderGroup(group) {
     const section = el("section", "direction");
     section.append(el("h3", "", "Vers " + direction.label));
     const times = el("div", "times");
-    times.append(el("span", "empty", "Identifiant d'arrêt à configurer"));
+    times.append(el("span", "empty", "Chargement des passages…"));
     section.append(times); card.append(section);
     directions.set(direction.id, times);
   }
-  const status = el("p", "status", "Références non configurées");
+  const status = el("p", "status", "Chargement…");
   card.append(status);
-  const details = document.createElement("details");
-  const summary = el("summary", "", "Configurer les identifiants PRIM");
-  details.append(summary);
-  const label = el("label", "", "MonitoringRef (quai ou zone de cet arrêt)");
-  const area = el("textarea");
-  area.rows = 2;
-  area.value = refsFor(group).join("\n");
-  area.placeholder = "STIF:StopPoint:Q:123456:\nou STIF:StopArea:SP:12345:";
-  details.append(label, area, el("p", "hint", "Sélectionner un quai correspondant à la direction affichée. Vérifier la destination dans les résultats PRIM."));
-  const actions = el("div", "actions");
-  const save = el("button", "", "Enregistrer");
-  save.addEventListener("click", () => {
-    saveRefs(group, area.value);
-    refreshGroup(group.id);
-  });
-  const discover = el("button", "", "Chercher les quais IDFM");
-  const candidates = el("div", "candidates");
-  discover.addEventListener("click", async () => {
-    discover.disabled = true;
-    candidates.replaceChildren(el("span", "hint", "Recherche IDFM…"));
-    try {
-      const data = await getJSON("/api/discover?group=" + encodeURIComponent(group.id));
-      candidates.replaceChildren();
-      if (!data.candidates.length) {
-        const checked = data.diagnostics?.lineStopsReturned ?? "?";
-        candidates.append(el("p", "hint", "Aucun quai trouvé dans le référentiel : " + checked + " arrêts contrôlés sur la ligne. Vérifier le diagnostic IDFM, la commune et le nom."));
-      } else {
-        candidates.append(el("p", "hint", "Références officielles ArR pour cette ligne. Le sens de chaque quai reste à vérifier dans les passages PRIM."));
-      }
-      for (const candidate of data.candidates) {
-        const choose = el("button", "", "Ajouter · " + candidate.name + (candidate.town ? " (" + candidate.town + ")" : "") +
-          " · " + candidate.ref +
-          (candidate.verifiedInPhysicalRegistry ? " · Référentiel ArR confirmé" : " · Référentiel ArR non recoupé"));
-        choose.addEventListener("click", () => {
-          const refs = [...new Set([...area.value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean), candidate.ref])];
-          area.value = refs.join("\n");
-          saveRefs(group, area.value);
-          refreshGroup(group.id);
-        });
-        candidates.append(choose);
-      }
-    } catch (error) {
-      candidates.replaceChildren(el("p", "hint", "Recherche indisponible : " + error.message + ". Saisie manuelle possible."));
-    } finally { discover.disabled = false; }
-  });
-  actions.append(save, discover);
-  details.append(actions, candidates);
-  card.append(details);
   board.append(card);
-  state.set(group.id, { group, area, status, directions, fetchedAt: null, passages: [], error: null });
+  state.set(group.id, { group, status, directions, fetchedAt: null, passages: [], error: null });
 }
 function renderPassages(groupId) {
   const item = state.get(groupId);
@@ -123,7 +63,7 @@ function renderPassages(groupId) {
     const selected = passages.filter(p => p.directionId === direction.id)
       .sort((a, b) => a.at.localeCompare(b.at)).slice(0, 3);
     if (!selected.length) {
-      target.append(el("span", "empty", error || (refsFor(group).length ? "Aucun prochain passage disponible" : "Référence à configurer")));
+      target.append(el("span", "empty", error || (refsFor(group).length ? "Aucun prochain passage disponible" : "Identifiant PRIM non validé")));
       continue;
     }
     for (const passage of selected) {
@@ -136,7 +76,7 @@ function renderPassages(groupId) {
   }
   item.status.textContent = error
     ? "Erreur : " + error
-    : !refsFor(group).length ? "À configurer"
+    : !refsFor(group).length ? "En attente d’un identifiant PRIM validé"
     : "Mis à jour : " + (item.fetchedAt ? formatter.format(new Date(item.fetchedAt)) : "—") +
       (autoRefreshPaused ? " · Actualisation automatique suspendue" : " · Actualisation toutes les 3 min (onglet actif)");
 }
@@ -173,7 +113,7 @@ async function refreshAll() {
     await Promise.all(groups.map(g => refreshGroup(g.id)));
     notice.textContent = autoRefreshPaused
       ? PAUSED_MESSAGE
-      : "Horaires PRIM uniquement pour les références configurées. Aucun résultat fictif.";
+      : "Horaires PRIM pour les arrêts identifiés. Aucun résultat fictif.";
   } finally { refreshButton.disabled = false; polling = false; }
 }
 async function init() {
@@ -184,7 +124,7 @@ async function init() {
     board.replaceChildren();
     groups.forEach(renderGroup);
     notice.textContent = config.keyConfigured
-      ? "Clé PRIM active. Configurer les références des arrêts, puis consulter les passages."
+      ? "Clé PRIM active. Les arrêts identifiés sont actualisés automatiquement."
       : "Clé PRIM absente : déployer le secret PRIM_API_KEY dans Cloudflare pour activer les horaires.";
     await refreshAll();
   } catch (error) {
