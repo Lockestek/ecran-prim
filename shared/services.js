@@ -1,5 +1,5 @@
 // Références de quai utilisées par l'affichage via /api/libre.
-// Certaines sont des candidats : un résultat vide ne prouve pas une mauvaise référence.
+// Une réponse vide ne prouve pas qu'une référence soit invalide.
 // Plaisance dispose de deux quais PRIM distincts confirmés par destination :
 // 483464 vers Porte de Clichy ; 26967 vers Nanterre – Préfecture RER.
 export const GROUPS = [
@@ -10,7 +10,7 @@ export const GROUPS = [
   },
   {
     id: "175-courbevoie-europe", line: "175", lineRef: "STIF:Line::C01196:",
-    stop: "Courbevoie – Europe", search: "Courbevoie Europe", refs: ["IDFM:471433"], refStatus: "candidate",
+    stop: "Courbevoie – Europe", search: "Courbevoie Europe", refs: ["IDFM:471433"],
     directions: [{ id: "saint-cloud", label: "Porte de Saint-Cloud", matches: ["porte de saint cloud", "porte de st cloud"] }]
   },
   {
