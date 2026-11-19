@@ -8,9 +8,9 @@
 - 175 · Courbevoie – Europe → Porte de Saint-Cloud : `IDFM:471433` (**candidat**)
 - 178 · Europe → La Défense : `IDFM:72120`
 - 163 · Plaisance → Porte de Clichy : `IDFM:483464`
-- 163 · Plaisance → Nanterre – Préfecture RER : `IDFM:483464`
+- 163 · Plaisance → Nanterre – Préfecture RER : `IDFM:26967`
 
-Les références candidates ne sont pas encore certifiées pour le sens demandé. Les deux cartes Plaisance consultent uniquement `IDFM:483464` via `/api/libre?line=163&ref=IDFM:483464`, en mutualisant la requête et en filtrant localement la destination. Si ce quai ne renvoie aucun passage pour l'un des sens, la carte correspondante reste vide. Aucun horaire n'est simulé.
+Les directions Plaisance sont confirmées par les réponses PRIM du 19 novembre 2026. La carte Porte de Clichy consulte `/api/libre?line=163&ref=IDFM:483464` et la carte Nanterre – Préfecture RER consulte `/api/libre?line=163&ref=IDFM:26967`. Le navigateur filtre les destinations en tenant compte des noms complets et abrégés (par exemple `Nant.pref. RER`). Aucun horaire n'est simulé.
 
 ## API
 
@@ -20,7 +20,7 @@ Les références candidates ne sont pas encore certifiées pour le sens demandé
 - `GET /api/diagnostics` : diagnostic technique de la connexion PRIM.
 - `GET /api/discover?group=175-soljenitsyne` : recherche de références IDFM.
 
-L'ancienne route `/api/test-ref` est renommée en `/api/libre` ; elle n'est plus exposée après déploiement. La page principale utilise uniquement `/api/libre`, filtre les terminus dans le navigateur, ignore les courses annulées, et affiche jusqu'à trois passages par carte. Elle mutualise les requêtes identiques entre les deux cartes Plaisance.
+L'ancienne route `/api/test-ref` est renommée en `/api/libre` ; elle n'est plus exposée après déploiement. La page principale utilise uniquement `/api/libre`, filtre les terminus dans le navigateur, ignore les courses annulées, et affiche jusqu'à trois passages par carte. Elle utilise deux références de quais distinctes pour les deux sens de Plaisance.
 
 La clé `PRIM_API_KEY` ne quitte jamais le Worker. Cache HTTP Worker de 120 s, rafraîchissement navigateur toutes les 180 s pendant 15 min au maximum ; le bouton jaune relance une nouvelle session. L'API libre est publique : ajouter authentification ou limitation de débit pour protéger le quota PRIM.
 
