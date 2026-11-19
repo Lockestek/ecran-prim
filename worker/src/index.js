@@ -64,6 +64,45 @@ export default {
       if (url.pathname === "/api/config") {
         return json({ groups: GROUPS, refreshSeconds: 180, keyConfigured: !!env.PRIM_API_KEY });
       }
+      // Diagnostic volontairement limité à une référence publique documentée par IDFM.
+      // La clé secrète ne sort jamais du Worker. Résultat mutualisé 5 minutes.
+      if (url.pathname === "/api/diagnostics") {
+        const canonical = new Request(new URL("/api/diagnostics", url.origin).toString());
+        return await cached(canonical, ctx, 300, async () => {
+          if (!env.PRIM_API_KEY) {
+            return problem("PRIM_API_KEY_ABSENTE", 503);
+          }
+          const probe = new URL(PRIM + "/stop-monitoring");
+          // Référence de démonstration officielle, indépendante de nos 4 arrêts.
+          probe.searchParams.set("MonitoringRef", "STIF:StopPoint:Q:463158:");
+          const started = Date.now();
+          const response = await fetch(probe.toString(), {
+            headers: { apikey: env.PRIM_API_KEY, accept: "application/json" },
+            signal: AbortSignal.timeout(12000)
+          });
+          let siriValid = false;
+          if (response.ok) {
+            try {
+              const body = await response.json();
+              siriValid = Array.isArray(body?.Siri?.ServiceDelivery?.StopMonitoringDelivery);
+            } catch { siriValid = false; }
+          } else {
+            await response.body?.cancel();
+          }
+          return json({
+            keyConfigured: true,
+            primHttpStatus: response.status,
+            primSiriResponseValid: siriValid,
+            latencyMs: Date.now() - started,
+            checkedAt: new Date().toISOString(),
+            reference: "STIF:StopPoint:Q:463158:",
+            meaning: siriValid ? "Connexion PRIM et format SIRI OK"
+              : response.status === 401 || response.status === 403
+                ? "PRIM refuse la clé ou l'accès à l'API"
+                : "Connexion PRIM non encore validée, voir HTTP et journaux"
+          }, 200, 300);
+        });
+      }
       if (url.pathname === "/api/discover") {
         const group = GROUPS.find(g => g.id === url.searchParams.get("group"));
         if (!group) return problem("GROUPE_INCONNU", 404);
