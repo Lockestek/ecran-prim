@@ -13,6 +13,10 @@ h1 { font-size: clamp(1.65rem, 4vw, 2.7rem); line-height: 1.16; margin: 5px 0 8p
 button { border: 1px solid #43618b; border-radius: 9px; padding: 9px 12px; background: #1c3150; color: #f5f8ff; }
 button:hover, button:focus-visible { border-color: #a4caff; background: #264269; }
 button:disabled { opacity: .5; cursor: wait; }
+/* Après 15 minutes, le bouton devient l'unique action de reprise. */
+#refresh.refresh-paused { background: #FFD34D; color: #17283D; border-color: #E5AA0C; font-weight: 800; box-shadow: 0 0 0 2px rgba(255, 211, 77, .18); }
+#refresh.refresh-paused:hover, #refresh.refresh-paused:focus-visible { background: #FFE184; color: #17283D; border-color: #B67B00; }
+#refresh.refresh-paused:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
 .notice { padding: 12px 15px; border: 1px solid #365475; background: #162b45; color: #c5d9f6; border-radius: 10px; }
 .board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
 .stop-card { background: #f8fbff; color: #17283d; border: 1px solid #cbd8e7; border-radius: 15px; overflow: hidden; min-width: 0; box-shadow: 0 8px 24px rgba(0, 0, 0, .15); }

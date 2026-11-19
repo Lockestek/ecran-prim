@@ -14,7 +14,7 @@ Tableau simple des 6 directions de bus définies dans `shared/services.js`, insp
 ### Sécurité et quotas
 - Ne jamais envoyer `PRIM_API_KEY` au navigateur ni la versionner.
 - La saisie de `MonitoringRef` est limitée aux motifs `STIF:StopPoint:Q:<id>:` et `STIF:StopArea:SP:<id>:` (ou un identifiant entier converti).
-- Les données API sont mises en cache 120 s par URL côté Worker. Le navigateur interroge toutes les 180 s **uniquement tant que l'onglet est visible**.
+- Les données API sont mises en cache 120 s par URL côté Worker. Le navigateur interroge toutes les 180 s **uniquement tant que l'onglet est visible**, pendant une fenêtre maximale de **15 minutes depuis l'ouverture de la page**. À l'expiration, l'actualisation automatique est interrompue, y compris lors du retour sur l'onglet. Le bouton `Actualiser` devient jaune et affiche `Reprendre l’actualisation` ; un clic relance immédiatement les appels et une nouvelle fenêtre de 15 minutes. Les minutes restantes continuent à être recalculées localement toutes les 15 secondes, sans appel PRIM.
 - PRIM annonce pour la requête unitaire un quota standard de 5 requêtes/s et 1000 requêtes/jour ; l'application ne garantit pas de rester sous ce quota en cas d'utilisation prolongée ou multi-utilisateur. Dimensionner la fréquence et demander un quota adapté si l'écran reste allumé en continu.
 - L'endpoint proposé est un POC à destination du propriétaire : avant exposition publique, mettre en place un contrôle d'accès et une limitation par client (éviter que des tiers épuisent le quota).
 
