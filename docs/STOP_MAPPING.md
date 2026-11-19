@@ -1,4 +1,31 @@
-# Référentiel des lignes / quais — à valider avant utilisation
+# Référentiel des lignes / quais — enquête GTFS du 19 novembre 2026
+
+## Codes GTFS de regroupement et arrêts physiques identifiés
+
+Les **quatre sélections fonctionnelles** demandées correspondent à **trois pôles physiques** : `Courbevoie – Europe` (175) et `Europe` (178) partagent la même zone commerciale `IDFM:72120`.
+
+| Groupe | Commune | Pôle GTFS (parent_station) | Quai(x) GTFS disponibles dans le pôle |
+| --- | --- | --- | --- |
+| 175-soljenitsyne | Puteaux | `IDFM:71427` | `IDFM:28786`, `IDFM:29007`, `IDFM:37781` |
+| 175-courbevoie-europe | Courbevoie | `IDFM:72120` | `IDFM:36808`, `IDFM:36863`, `IDFM:39426`, `IDFM:39427`, `IDFM:420557`, `IDFM:471433` |
+| 178-europe | Courbevoie | `IDFM:72120` | mêmes 6 quais que ci-dessus, **pas tous desservis par la 178** |
+| 163-plaisance | La Garenne-Colombes | `IDFM:73876` | `IDFM:26967`, `IDFM:483464` |
+
+*Méthode :* lecture du fichier `stops.txt` du GTFS IDFM public recopié dans le dépôt `setec-labs/hackaviz-2026/data/input/IDFM-gtfs-0511/`, avec comparaison des coordonnées et du `parent_station`. La copie GTFS n'est pas une interrogation live de PRIM et sa date exacte de validité n'a pas été corroborée par un appel à la base Open Data aujourd'hui.
+
+**ATTENTION : ce sont des codes de quais du pôle, pas encore des correspondances ligne+sense certifiées.** Une `MonitoringRef` pour un quai physique prend la forme `STIF:StopPoint:Q:<ArRId>:`. Le préfixe `IDFM:<numéro>` n'est pas l'identifiant à passer directement à l'API PRIM. Les zones commerciales (parents `71427`, `72120`, `73876`) ne doivent pas être converties en références de quai ; leur forme de zone pour PRIM, si applicable, est `STIF:StopArea:SP:<id>:` et elle doit être vérifiée.
+
+### Recherche officielle intégrée au Worker
+
+Le service `GET /api/discover?group=<groupe>` interroge désormais **deux jeux de données publics IDFM**, sans passer par Navitia :
+- `arrets-lignes` filtré par `route_id` afin d'obtenir directement les `stop_id` desservis par **la ligne** ;
+- `arrets` filtré par commune pour recouper chaque `ArRId` physique.
+
+Le résultat inclut le tableau `candidates` (code physique lié à la ligne) et `diagnostics` (nombre de lignes et d'arrêts consultés). Même avec la ligne vérifiée, il faut confirmer le **sens de circulation** via `/api/passages`, car les référentiels statiques ne donnent pas ici une association sûre entre le code du quai et la direction voulue.
+
+Si `candidates=[]`, examiner d'abord `diagnostics.lineStopsReturned` et `diagnostics.inRequestedTown` : ce n'est pas forcément un arrêt inexistant.
+
+
 
 | Groupe | Ligne (LineRef) | Arrêt | Destination(s) | MonitoringRef |
 | --- | --- | --- | --- | --- |
