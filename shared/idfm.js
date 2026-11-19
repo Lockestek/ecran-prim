@@ -41,17 +41,25 @@ export async function findOfficialStopCandidates(group, fetcher = fetch) {
   const lineId = group.lineRef.match(/C[0-9]+/)?.[0];
   if (!lineId) throw new Error("LIGNE_SANS_IDENTIFIANT");
 
-  const [lineStops, physicalStops] = await Promise.all([
-    getRecords("arrets-lignes", `route_id = 'IDFM:${lineId}'`, fetcher),
-    getRecords("arrets", `arrtown = '${config.town.replace(/'/g, "''")}'`, fetcher)
-  ]);
+  const lineStops = await getRecords("arrets-lignes", `route_id = 'IDFM:${lineId}'`, fetcher);
+  // Le référentiel ArR enrichit les données, mais sa disponibilité ne doit
+  // pas empêcher de découvrir les StopPoint officiels par ligne.
+  let physicalStops = [];
+  let physicalRegistryAvailable = true;
+  try {
+    physicalStops = await getRecords("arrets", `arrtown = '${config.town.replace(/'/g, "''")}'`, fetcher);
+  } catch {
+    physicalRegistryAvailable = false;
+  }
   const byId = new Map(physicalStops.map(stop => [String(stop.arrid), stop]));
   const candidates = [];
+  let sameTownCount = 0;
   for (const row of lineStops) {
     const name = row.stop_name || "";
     const town = row.nom_commune || "";
     const stopName = plain(name);
     if (plain(town) !== plain(config.town)) continue;
+    sameTownCount++;
     if (!config.aliases.some(alias => stopName === alias || stopName.endsWith(" " + alias))) continue;
     const stopId = /^IDFM:([0-9]+)$/.exec(String(row.stop_id || ""));
     if (!stopId) continue;
@@ -75,7 +83,15 @@ export async function findOfficialStopCandidates(group, fetcher = fetch) {
       directionStatus: "A vérifier dans PRIM stop-monitoring"
     });
   }
-  return candidates.sort((a, b) =>
+  candidates.sort((a, b) =>
     Number(b.verifiedInPhysicalRegistry) - Number(a.verifiedInPhysicalRegistry) ||
     a.arrid.localeCompare(b.arrid, "fr", { numeric: true }));
+  return {
+    candidates,
+    diagnostics: {
+      lineId, lineStopsReturned: lineStops.length, inRequestedTown: sameTownCount,
+      matchedStopPoints: candidates.length, physicalRegistryAvailable,
+      physicalStopsReturned: physicalStops.length
+    }
+  };
 }
