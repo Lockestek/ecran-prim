@@ -19,8 +19,8 @@ function el(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
-// Références définies dans shared/services.js (transmises par /api/config).
-// Le localStorage n'a plus d'effet sur les identifiants de quais.
+// Configuration des cinq cartes transmise par /api/config.
+// Le navigateur utilise /api/libre (ligne + ref), puis sélectionne le sens en local.
 function refsFor(group) {
   return Array.isArray(group.refs) ? [...new Set(group.refs.filter(Boolean))] : [];
 }
@@ -30,6 +30,40 @@ async function getJSON(path) {
   if (!response.ok) throw new Error(data.error || "HTTP_" + response.status);
   return data;
 }
+
+// La route /api/libre renvoie toutes les directions de la ligne à un quai.
+// La carte affiche uniquement les passages correspondant à sa destination.
+function normalizeDestination(text) {
+  return String(text || "").normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+function passagesFromLibre(result, group) {
+  if (result.line !== group.line || !Array.isArray(result.passages)) {
+    throw new Error("FORMAT_LIBRE_INVALIDE");
+  }
+  const arrivals = [];
+  for (const visit of result.passages) {
+    const status = String(visit.departureStatus || "").toLowerCase();
+    if (status === "cancelled" || status === "canceled") continue;
+    const destination = visit.destinationDisplay || visit.destinationName ||
+      visit.directionName || visit.destination || "";
+    const normalized = normalizeDestination(destination);
+    const direction = group.directions.find(d =>
+      d.matches.some(word => normalized.includes(normalizeDestination(word))));
+    if (!direction) continue;
+    const rawTime = visit.expectedDepartureTime || visit.expectedArrivalTime ||
+      visit.aimedDepartureTime;
+    const atMs = Date.parse(rawTime || "");
+    if (!Number.isFinite(atMs) || atMs < Date.now() - 90000) continue;
+    arrivals.push({
+      directionId: direction.id, destination, at: new Date(atMs).toISOString(),
+      source: "PRIM"
+    });
+  }
+  return arrivals;
+}
+
 function renderGroup(group) {
   const card = el("article", "stop-card");
   const top = el("div", "stop-top");
@@ -78,9 +112,10 @@ function renderPassages(groupId) {
     ? "Erreur : " + error
     : !refsFor(group).length ? "En attente d’un identifiant PRIM validé"
     : "Mis à jour : " + (item.fetchedAt ? formatter.format(new Date(item.fetchedAt)) : "—") +
+      (group.refStatus === "candidate" ? " · Quai à confirmer" : "") +
       (autoRefreshPaused ? " · Actualisation automatique suspendue" : " · Actualisation toutes les 3 min (onglet actif)");
 }
-async function refreshGroup(id) {
+async function refreshGroup(id, requestCache) {
   const item = state.get(id);
   if (!item) return;
   const refs = refsFor(item.group);
@@ -91,14 +126,23 @@ async function refreshGroup(id) {
     renderPassages(id);
     return;
   }
-  const results = await Promise.allSettled(refs.map(ref =>
-    getJSON("/api/passages?group=" + encodeURIComponent(id) + "&ref=" + encodeURIComponent(ref))));
+  const results = await Promise.allSettled(refs.map(ref => {
+    // Deux cartes Plaisance : un seul appel par (ligne, quai) et rafraîchissement.
+    const key = item.group.line + "|" + ref;
+    if (!requestCache.has(key)) {
+      requestCache.set(key, getJSON("/api/libre?line=" +
+        encodeURIComponent(item.group.line) + "&ref=" + encodeURIComponent(ref)));
+    }
+    return requestCache.get(key);
+  }));
   const good = results.filter(r => r.status === "fulfilled").map(r => r.value);
   const errors = results.filter(r => r.status === "rejected").map(r => r.reason.message);
   // Plusieurs références peuvent couvrir le même passage : dédoublonner.
   const merged = new Map();
   for (const result of good) {
-    for (const p of result.passages) merged.set(p.directionId + "|" + p.at + "|" + p.destination, p);
+    for (const p of passagesFromLibre(result, item.group)) {
+      merged.set(p.directionId + "|" + p.at + "|" + p.destination, p);
+    }
   }
   item.passages = [...merged.values()];
   item.fetchedAt = good[0]?.fetchedAt || null;
@@ -110,7 +154,8 @@ async function refreshAll() {
   polling = true;
   refreshButton.disabled = true;
   try {
-    await Promise.all(groups.map(g => refreshGroup(g.id)));
+    const requests = new Map();
+    await Promise.all(groups.map(g => refreshGroup(g.id, requests)));
     if (autoRefreshPaused) notice.textContent = PAUSED_MESSAGE;
   } finally { refreshButton.disabled = false; polling = false; }
 }

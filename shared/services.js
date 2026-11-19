@@ -1,5 +1,6 @@
-// Références validées par des passages PRIM observés le 19/11/2026.
-// Les autres directions restent sans référence pour ne pas appeler PRIM inutilement.
+// Références de quai utilisées par l'affichage via /api/libre.
+// Certaines sont des candidats : un résultat vide ne prouve pas une mauvaise référence.
+// Pour Plaisance, les deux candidats sont interrogés dans chaque sens, puis filtrés.
 export const GROUPS = [
   {
     id: "175-soljenitsyne", line: "175", lineRef: "STIF:Line::C01196:",
@@ -8,8 +9,8 @@ export const GROUPS = [
   },
   {
     id: "175-courbevoie-europe", line: "175", lineRef: "STIF:Line::C01196:",
-    stop: "Courbevoie – Europe", search: "Courbevoie Europe", refs: [],
-    directions: [{ id: "saint-cloud", label: "Porte de Saint-Cloud", matches: ["porte de saint cloud"] }]
+    stop: "Courbevoie – Europe", search: "Courbevoie Europe", refs: ["IDFM:471433"], refStatus: "candidate",
+    directions: [{ id: "saint-cloud", label: "Porte de Saint-Cloud", matches: ["porte de saint cloud", "porte de st cloud"] }]
   },
   {
     id: "178-europe", line: "178", lineRef: "STIF:Line::C01199:",
@@ -18,12 +19,12 @@ export const GROUPS = [
   },
   {
     id: "163-plaisance-clichy", line: "163", lineRef: "STIF:Line::C01185:",
-    stop: "Plaisance", search: "Plaisance La Garenne Colombes", refs: [],
+    stop: "Plaisance", search: "Plaisance La Garenne Colombes", refs: ["IDFM:26967", "IDFM:483464"], refStatus: "candidate",
     directions: [{ id: "clichy", label: "Porte de Clichy", matches: ["porte de clichy"] }]
   },
   {
     id: "163-plaisance-nanterre", line: "163", lineRef: "STIF:Line::C01185:",
-    stop: "Plaisance", search: "Plaisance La Garenne Colombes", refs: [],
+    stop: "Plaisance", search: "Plaisance La Garenne Colombes", refs: ["IDFM:26967", "IDFM:483464"], refStatus: "candidate",
     directions: [{ id: "nanterre", label: "Nanterre – Préfecture RER", matches: ["nanterre prefecture", "charlebourg"] }]
   }
 ];

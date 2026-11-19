@@ -64,14 +64,14 @@ test("cinq cartes : 178 seulement La Défense et 163 séparée par sens", () => 
   assert.deepEqual(parsePassages(payload, groupNanterre).map(p => p.directionId), ["nanterre"]);
 });
 
-test("seules les références PRIM confirmées sont codées en dur", () => {
+test("les cinq cartes exposent leurs références pour l'appel libre", () => {
   const refs = Object.fromEntries(GROUPS.map(g => [g.id, g.refs]));
   assert.deepEqual(refs, {
     "175-soljenitsyne": ["IDFM:71427"],
-    "175-courbevoie-europe": [],
+    "175-courbevoie-europe": ["IDFM:471433"],
     "178-europe": ["IDFM:72120"],
-    "163-plaisance-clichy": [],
-    "163-plaisance-nanterre": []
+    "163-plaisance-clichy": ["IDFM:26967", "IDFM:483464"],
+    "163-plaisance-nanterre": ["IDFM:26967", "IDFM:483464"]
   });
   assert.equal(normalizeRef(refs["175-soljenitsyne"][0]), "STIF:StopPoint:Q:71427:");
   assert.equal(normalizeRef(refs["178-europe"][0]), "STIF:StopPoint:Q:72120:");

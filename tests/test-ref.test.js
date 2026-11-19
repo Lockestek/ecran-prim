@@ -52,7 +52,7 @@ test("refuse un contenu SIRI mal formé", () => {
   }, "175"), /FORMAT_SIRI_INVALIDE/);
 });
 
-test("route /api/test-ref : appel PRIM et filtrage sans group", async () => {
+test("route /api/libre : appel PRIM et filtrage sans group", async () => {
   const previousFetch = globalThis.fetch;
   const previousCaches = globalThis.caches;
   const pending = [];
@@ -75,7 +75,7 @@ test("route /api/test-ref : appel PRIM et filtrage sans group", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://example.test/api/test-ref?line=175&ref=IDFM:471433"),
+      new Request("https://example.test/api/libre?line=175&ref=IDFM:471433"),
       {PRIM_API_KEY: "secret-unit-test"}, {waitUntil: p => pending.push(p)}
     );
     const data = await response.json();
@@ -96,12 +96,12 @@ test("route /api/test-ref : appel PRIM et filtrage sans group", async () => {
   }
 });
 
-test("route /api/test-ref : validation de line et ref", async () => {
+test("route /api/libre : validation de line et ref", async () => {
   const env = { PRIM_API_KEY: "any" };
   const ctx = {waitUntil() {}};
-  const a = await worker.fetch(new Request("https://example.test/api/test-ref?line=175&ref=javascript:alert(1)"), env, ctx);
-  const b = await worker.fetch(new Request("https://example.test/api/test-ref?ref=IDFM:471433"), env, ctx);
-  const c = await worker.fetch(new Request("https://example.test/api/test-ref?line=175&ref=IDFM:471433", {method:"POST"}), env, ctx);
+  const a = await worker.fetch(new Request("https://example.test/api/libre?line=175&ref=javascript:alert(1)"), env, ctx);
+  const b = await worker.fetch(new Request("https://example.test/api/libre?ref=IDFM:471433"), env, ctx);
+  const c = await worker.fetch(new Request("https://example.test/api/libre?line=175&ref=IDFM:471433", {method:"POST"}), env, ctx);
   assert.equal(a.status, 400);
   assert.equal((await a.json()).error, "REFERENCE_ARRET_INVALIDE");
   assert.equal(b.status, 400);

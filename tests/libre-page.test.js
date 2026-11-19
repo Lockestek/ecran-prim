@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { GROUPS } from "../shared/services.js";
+
+function createNode() {
+  return {
+    children: [], textContent: "", dataset: {}, disabled: false,
+    classList: { add() {}, remove() {} },
+    addEventListener() {}, removeAttribute() {},
+    append(...nodes) { this.children.push(...nodes); },
+    replaceChildren(...nodes) { this.children = [...nodes]; }
+  };
+}
+test("les cinq cartes passent par /api/libre, filtrent les sens et mutualisent Plaisance", async () => {
+  const now = Date.now();
+  const future = new Date(now + 600000).toISOString();
+  const makeVisit = (destination, status = "onTime") => ({
+    destination, expectedDepartureTime: future, departureStatus: status
+  });
+  const routes = [];
+  const board = createNode();
+  const refresh = createNode();
+  const nodes = {board, refresh, clock: createNode(), notice: createNode()};
+  const document = {
+    hidden: false,
+    createElement: () => createNode(),
+    getElementById: id => nodes[id],
+    addEventListener() {}
+  };
+  const responses = {
+    "175|IDFM:71427": [makeVisit("Les Bruyères")],
+    "175|IDFM:471433": [makeVisit("Porte de Saint-Cloud"), makeVisit("Porte de Saint-Cloud", "cancelled")],
+    "178|IDFM:72120": [makeVisit("La Défense")],
+    "163|IDFM:26967": [makeVisit("Porte de Clichy")],
+    "163|IDFM:483464": [makeVisit("Nanterre – Préfecture RER")]
+  };
+  const fetch = async path => {
+    routes.push(path);
+    if (path === "/api/config") {
+      return { ok:true, json:async()=>({groups:GROUPS,keyConfigured:true}) };
+    }
+    const u = new URL(path,"https://test.invalid");
+    assert.equal(u.pathname,"/api/libre");
+    const key = u.searchParams.get("line")+"|"+u.searchParams.get("ref");
+    assert.ok(key in responses, "Référence inconnue : " + key);
+    return {ok:true,json:async()=>({
+      line:u.searchParams.get("line"),fetchedAt:new Date(now).toISOString(),
+      passages:responses[key]
+    })};
+  };
+  const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  runInNewContext(source, {
+    document,fetch,Date,Intl,Map,Set,Promise,URL,
+    setInterval(){return 1;},setTimeout(){return 2;},clearInterval(){},clearTimeout(){}
+  });
+  // Attendre que init() ait chargé la config et toutes les requêtes asynchrones.
+  for (let i=0;i<8;i++) await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(board.children.length,5);
+  assert.equal(routes.filter(r=>r.startsWith("/api/libre?")).length,5);
+  assert.equal(routes.filter(r=>r.startsWith("/api/passages?")).length,0);
+  assert.deepEqual(routes.filter(r=>r.includes("line=163")).length,2);
+  for (const card of board.children) {
+    const times = card.children[1].children[1];
+    assert.equal(times.children.length,1);
+    assert.match(times.children[0].textContent,/min/);
+  }
+});

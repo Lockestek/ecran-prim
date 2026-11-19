@@ -102,13 +102,13 @@ export default {
       }
       // Diagnostic d'un quai quelconque, sans identifiant de groupe.
       // Clé PRIM conservée côté Worker ; cache normalisé de 120 secondes.
-      if (url.pathname === "/api/test-ref") {
+      if (url.pathname === "/api/libre") {
         if (request.method !== "GET") return problem("METHODE_NON_AUTORISEE", 405);
         const line = (url.searchParams.get("line") || "").trim().toUpperCase();
         const ref = normalizeRef(url.searchParams.get("ref"));
         if (!/^[A-Z0-9]{1,8}$/.test(line)) return problem("LIGNE_INVALIDE", 400);
         if (!ref) return problem("REFERENCE_ARRET_INVALIDE", 400);
-        const canonical = new URL("/api/test-ref", url.origin);
+        const canonical = new URL("/api/libre", url.origin);
         canonical.searchParams.set("line", line);
         canonical.searchParams.set("ref", ref);
         return await cached(new Request(canonical.toString()), ctx, 120, async () => {
