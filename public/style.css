@@ -15,7 +15,7 @@ button:hover, button:focus-visible { border-color: #a4caff; background: #264269;
 button:disabled { opacity: .5; cursor: wait; }
 .notice { padding: 12px 15px; border: 1px solid #365475; background: #162b45; color: #c5d9f6; border-radius: 10px; }
 .board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
-.stop-card { background: #152238; border: 1px solid #2d405d; border-radius: 15px; overflow: hidden; min-width: 0; }
+.stop-card { background: #f8fbff; color: #17283d; border: 1px solid #cbd8e7; border-radius: 15px; overflow: hidden; min-width: 0; box-shadow: 0 8px 24px rgba(0, 0, 0, .15); }
 .stop-top { padding: 18px 19px 11px; display: flex; align-items: center; gap: 14px; }
 .line { font-size: 1.38rem; font-weight: 800; background: #e7f2ff; color: #123457; border-radius: 9px; width: 60px; height: 47px; display: grid; place-items: center; flex-shrink: 0; }
 /* Couleurs officielles IDFM : GTFS routes.txt (route_color, route_text_color),
@@ -24,21 +24,25 @@ button:disabled { opacity: .5; cursor: wait; }
 .line[data-line="175"],
 .line[data-line="178"] { background: #0055C8; color: #FFFFFF; }
 .stop-name { font-size: 1.16rem; font-weight: 700; margin: 0 0 3px; }
-.meta { color: #9eb3ce; font-size: .82rem; }
-.direction { padding: 12px 19px 16px; border-top: 1px solid #2b3c53; }
-.direction h3 { margin: 0 0 11px; font-size: .96rem; color: #c5d8ef; font-weight: 600; }
+.meta { color: #536781; font-size: .82rem; }
+.direction { padding: 12px 19px 16px; border-top: 1px solid #d8e2ee; }
+.direction h3 { margin: 0 0 11px; font-size: .96rem; color: #28415e; font-weight: 600; }
 .times { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; min-height: 43px; }
-.time { background: #25456b; padding: 7px 10px; border-radius: 8px; font-size: 1.2rem; font-variant-numeric: tabular-nums; font-weight: 700; }
-.time small { display: block; font-weight: 400; color: #c0d3ed; font-size: .7rem; }
-.empty { color: #aabed6; font-size: .87rem; }
-details { border-top: 1px solid #2b3c53; padding: 13px 19px 18px; }
-summary { cursor: pointer; color: #b4cdea; font-size: .85rem; }
+.time { background: #e2efff; color: #153e6b; padding: 7px 10px; border-radius: 8px; font-size: 1.2rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.time small { display: block; font-weight: 400; color: #355e83; font-size: .7rem; }
+.empty { color: #526781; font-size: .87rem; }
+details { border-top: 1px solid #d8e2ee; padding: 13px 19px 18px; }
+summary { cursor: pointer; color: #294d73; font-size: .85rem; }
 label { display: block; margin: 13px 0 6px; font-size: .84rem; }
-textarea { width: 100%; resize: vertical; background: #0b192a; color: white; border: 1px solid #47638a; padding: 9px; border-radius: 7px; }
-.hint { font-size: .78rem; color: #a3b7d3; margin: 7px 0 13px; }
+textarea { width: 100%; resize: vertical; background: #fff; color: #17283d; border: 1px solid #a8bad0; padding: 9px; border-radius: 7px; }
+.hint { font-size: .78rem; color: #536781; margin: 7px 0 13px; }
 .actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .candidates { display: flex; flex-direction: column; gap: 7px; margin-top: 9px; }
+/* Contrôles locaux : les boutons de l'en-tête restent adaptés au fond sombre. */
+.stop-card button { background: #e8f0fb; color: #173d67; border-color: #afc5e0; }
+.stop-card button:hover, .stop-card button:focus-visible { background: #d9e8fa; border-color: #5f89b6; }
+.stop-card button:focus-visible, .stop-card textarea:focus-visible, .stop-card summary:focus-visible { outline: 2px solid #0055C8; outline-offset: 2px; }
 .candidates button { text-align: left; font-size: .8rem; overflow-wrap: anywhere; }
-.status { margin: 9px 19px 16px; font-size: .76rem; color: #9ab2d1; }
+.status { margin: 9px 19px 16px; font-size: .76rem; color: #536781; }
 footer { color: #829ab9; font-size: .75rem; margin-top: 25px; }
 @media(max-width: 720px) { .header { flex-direction: column; gap: 6px; } .controls { width: 100%; justify-content: space-between; margin-bottom: 12px; } .board { grid-template-columns: 1fr; } .shell { padding: 20px 13px 40px; } }
