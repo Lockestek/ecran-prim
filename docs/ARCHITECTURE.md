@@ -50,3 +50,11 @@ L'utilisateur a fourni la réponse JSON de `/api/diagnostics` : `keyConfigured: 
 - Plaisance (La Garenne-Colombes) : `parent_station=IDFM:73876`, plateformes `26967` et `483464`.
 
 Ces données proviennent d'une copie publique du fichier `stops.txt` GTFS IDFM dans `setec-labs/hackaviz-2026`. Les plateformes listées sous un parent ne desservent **pas nécessairement toutes** chacune des lignes. Le mapping précis ligne/quai/direction se fait par `/api/discover` et validation `/api/passages`. Lire `docs/STOP_MAPPING.md`.
+
+### Diagnostic libre par ligne et quai (sans groupe)
+
+`GET /api/test-ref?line=175&ref=IDFM:471433` interroge PRIM avec la clé secrète côté Worker, **sans vérifier que la référence figure dans les groupes**. La valeur `IDFM:471433` est normalisée en `STIF:StopPoint:Q:471433:`. L'appel HTTP doit être de méthode GET.
+
+La réponse JSON fournit `totalVisits`, `matchedVisits`, `observedLines`, `destinations` et `passages` (30 maximum, sans masquer les annulations). La ligne 175 est filtrée sur son `LineRef` SIRI `STIF:Line::C01196:`, indépendamment de sa direction. Les lignes 163 et 178 sont également connues ; les autres lignes peuvent être reconnues par `PublishedLineName` si PRIM le fournit. Aucun passage ne prouve **ni la validité ni l'invalidité** d'un quai ; une validation positive demande le terminus attendu.
+
+Les résultats sont mis en cache côté Cloudflare pendant 120 secondes par couple `line` / `ref` normalisé. L'API reste publique : ajouter Cloudflare Access ou une règle WAF/rate limiting avant toute exposition prolongée pour protéger le quota PRIM. La clé `PRIM_API_KEY` ne figure jamais dans les réponses. L'endpoint n'est disponible sur `prim.14ffffff.com` qu'après déploiement du code actualisé.

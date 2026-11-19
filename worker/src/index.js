@@ -1,6 +1,7 @@
 import { GROUPS } from "../../shared/services.js";
 import { normalizeRef, parsePassages } from "../../shared/siri.js";
 import { findOfficialStopCandidates } from "../../shared/idfm.js";
+import { inspectStopMonitoring } from "../../shared/test-ref.js";
 
 const PRIM = "https://prim.iledefrance-mobilites.fr/marketplace";
 const allowed = new Set(GROUPS.map(g => g.id));
@@ -97,6 +98,27 @@ export default {
             ...result,
             note: "Identifiants ArR issus du référentiel IDFM pour la ligne indiquée ; SENS NON CERTIFIE : vérifier les destinations via /api/passages avant d'enregistrer."
           }, 200, 21600);
+        });
+      }
+      // Diagnostic d'un quai quelconque, sans identifiant de groupe.
+      // Clé PRIM conservée côté Worker ; cache normalisé de 120 secondes.
+      if (url.pathname === "/api/test-ref") {
+        if (request.method !== "GET") return problem("METHODE_NON_AUTORISEE", 405);
+        const line = (url.searchParams.get("line") || "").trim().toUpperCase();
+        const ref = normalizeRef(url.searchParams.get("ref"));
+        if (!/^[A-Z0-9]{1,8}$/.test(line)) return problem("LIGNE_INVALIDE", 400);
+        if (!ref) return problem("REFERENCE_ARRET_INVALIDE", 400);
+        const canonical = new URL("/api/test-ref", url.origin);
+        canonical.searchParams.set("line", line);
+        canonical.searchParams.set("ref", ref);
+        return await cached(new Request(canonical.toString()), ctx, 120, async () => {
+          const api = new URL(PRIM + "/stop-monitoring");
+          api.searchParams.set("MonitoringRef", ref);
+          const payload = await primFetch(api.toString(), env);
+          return json({
+            ref, fetchedAt: new Date().toISOString(),
+            ...inspectStopMonitoring(payload, line)
+          }, 200, 120);
         });
       }
       if (url.pathname === "/api/passages") {
