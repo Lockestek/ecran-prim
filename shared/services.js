@@ -1,6 +1,7 @@
 // Références de quai utilisées par l'affichage via /api/libre.
 // Certaines sont des candidats : un résultat vide ne prouve pas une mauvaise référence.
-// Pour Plaisance, les deux candidats sont interrogés dans chaque sens, puis filtrés.
+// Pour Plaisance, la référence IDFM:483464 est interrogée une seule fois,
+// puis ses passages sont filtrés localement pour les deux cartes.
 export const GROUPS = [
   {
     id: "175-soljenitsyne", line: "175", lineRef: "STIF:Line::C01196:",
@@ -19,12 +20,12 @@ export const GROUPS = [
   },
   {
     id: "163-plaisance-clichy", line: "163", lineRef: "STIF:Line::C01185:",
-    stop: "Plaisance", search: "Plaisance La Garenne Colombes", refs: ["IDFM:26967", "IDFM:483464"], refStatus: "candidate",
+    stop: "Plaisance", search: "Plaisance La Garenne Colombes", refs: ["IDFM:483464"], refStatus: "candidate",
     directions: [{ id: "clichy", label: "Porte de Clichy", matches: ["porte de clichy"] }]
   },
   {
     id: "163-plaisance-nanterre", line: "163", lineRef: "STIF:Line::C01185:",
-    stop: "Plaisance", search: "Plaisance La Garenne Colombes", refs: ["IDFM:26967", "IDFM:483464"], refStatus: "candidate",
+    stop: "Plaisance", search: "Plaisance La Garenne Colombes", refs: ["IDFM:483464"], refStatus: "candidate",
     directions: [{ id: "nanterre", label: "Nanterre – Préfecture RER", matches: ["nanterre prefecture", "charlebourg"] }]
   }
 ];
