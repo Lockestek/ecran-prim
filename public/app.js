@@ -2,6 +2,9 @@ const board = document.getElementById("board");
 const notice = document.getElementById("notice");
 const clock = document.getElementById("clock");
 const refreshButton = document.getElementById("refresh");
+const lastUpdated = document.getElementById("last-updated");
+const autoLabel = document.getElementById("auto-label");
+const autoState = document.getElementById("auto-state");
 const state = new Map();
 let groups = [];
 let polling = false;
@@ -71,30 +74,82 @@ function passagesFromLibre(result, group) {
   return arrivals;
 }
 
-function renderGroup(group) {
-  const card = el("article", "stop-card");
-  const top = el("div", "stop-top");
-  const lineBadge = el("div", "line", group.line);
+// Vue par arrêt : Courbevoie – Europe et Europe partagent un même lieu.
+// Les requêtes /api/libre restent indépendantes pour chaque ligne et quai.
+function sectionName(group) {
+  if (/\beurope\b/i.test(group.stop)) return "Europe";
+  return group.stop;
+}
+function renderBoard(configGroups) {
+  const sections = new Map();
+  for (const group of configGroups) {
+    const name = sectionName(group);
+    if (!sections.has(name)) sections.set(name, []);
+    sections.get(name).push(group);
+  }
+  // Ordre de lecture : les arrêts avec plusieurs directions d'abord.
+  const order = ["Europe", "Plaisance", "Soljenitsyne"];
+  const names = [...sections.keys()].sort((a, b) => {
+    const ia = order.indexOf(a), ib = order.indexOf(b);
+    return (ia < 0 ? order.length : ia) - (ib < 0 ? order.length : ib);
+  });
+  for (const name of names) {
+    const entries = sections.get(name);
+    const wrapper = el("details", "stop-group");
+    wrapper.open = true; // Déployé au premier chargement ; repliable au toucher.
+    const header = el("summary", "stop-group-header");
+    const heading = el("h2", "stop-group-title");
+    heading.append(el("span", "stop-symbol", "●"), document.createTextNode(name));
+    const count = entries.reduce((total, g) => total + g.directions.length, 0);
+    const countText = el("span", "stop-group-count", count + (count > 1 ? " directions" : " direction"));
+    const chevron = el("span", "chevron", "⌄");
+    chevron.setAttribute("aria-hidden", "true");
+    header.append(heading, countText, chevron);
+    wrapper.append(header);
+    const content = el("div", "stop-group-content");
+    for (const group of entries) renderGroup(group, content);
+    wrapper.append(content);
+    board.append(wrapper);
+  }
+}
+function renderGroup(group, parent) {
+  const card = el("article", "route-card");
+  const top = el("div", "route-top");
+  const lineBadge = el("span", "line", group.line);
   lineBadge.dataset.line = group.line;
   top.append(lineBadge);
-  const desc = el("div");
-  desc.append(el("h2", "stop-name", group.stop), el("span", "meta", "Arrêt " + group.stop));
-  top.append(desc);
-  card.append(top);
+  const desc = el("div", "route-heading");
+  // Les cinq groupes actuels possèdent chacun une destination ; les
+  // éventuelles destinations futures restent affichées sans perte.
   const directions = new Map();
   for (const direction of group.directions) {
     const section = el("section", "direction");
-    section.append(el("h3", "", "Vers " + direction.label));
+    const heading = el("h3", "destination", direction.label);
+    const origin = el("span", "origin", group.stop);
+    const text = el("div", "destination-text");
+    text.append(heading, origin);
+    if (directions.size === 0) {
+      desc.append(text);
+    } else {
+      section.append(text);
+    }
+    const row = el("div", "passage-row");
+    row.append(el("span", "passage-label", "Prochains passages"));
     const times = el("div", "times");
-    times.append(el("span", "empty", "Chargement des passages…"));
-    section.append(times); card.append(section);
+    times.append(el("span", "empty", "Chargement…"));
+    row.append(times);
+    section.append(row);
+    card.append(section);
     directions.set(direction.id, times);
   }
+  top.append(desc);
+  card.prepend(top);
   const status = el("p", "status", "Chargement…");
   card.append(status);
-  board.append(card);
+  parent.append(card);
   state.set(group.id, { group, status, directions, fetchedAt: null, passages: [], error: null });
 }
+
 function renderPassages(groupId) {
   const item = state.get(groupId);
   const { passages, group, directions, error } = item;
@@ -163,6 +218,10 @@ async function refreshAll() {
   try {
     const requests = new Map();
     await Promise.all(groups.map(g => refreshGroup(g.id, requests)));
+    const fetchedTimes = [...state.values()].map(item => item.fetchedAt).filter(Boolean);
+    lastUpdated.textContent = fetchedTimes.length
+      ? "Données PRIM : " + formatter.format(new Date(fetchedTimes.sort().at(-1)))
+      : "Données PRIM indisponibles";
     if (autoRefreshPaused) notice.textContent = PAUSED_MESSAGE;
   } finally { refreshButton.disabled = false; polling = false; }
 }
@@ -172,7 +231,7 @@ async function init() {
     const config = await getJSON("/api/config");
     groups = config.groups;
     board.replaceChildren();
-    groups.forEach(renderGroup);
+    renderBoard(groups);
     notice.textContent = config.keyConfigured
       ? ""
       : "Clé PRIM absente : déployer le secret PRIM_API_KEY dans Cloudflare pour activer les horaires.";
@@ -192,6 +251,8 @@ function suspendAutomaticRefresh() {
   autoRefreshIntervalId = null;
   autoRefreshTimeoutId = null;
   refreshButton.classList.add("refresh-paused");
+  autoState.classList.add("is-paused");
+  autoLabel.textContent = "En pause";
   refreshButton.textContent = "Reprendre l’actualisation";
   refreshButton.title = "Relancer les horaires et leur actualisation automatique pendant 15 minutes";
   notice.textContent = PAUSED_MESSAGE;
@@ -220,6 +281,8 @@ function startAutomaticRefresh() {
   autoRefreshPaused = false;
   autoRefreshDeadline = Date.now() + AUTO_REFRESH_ACTIVE_MS;
   refreshButton.classList.remove("refresh-paused");
+  autoState.classList.remove("is-paused");
+  autoLabel.textContent = "Auto · 180 s";
   refreshButton.textContent = "Actualiser";
   refreshButton.removeAttribute("title");
   clearInterval(autoRefreshIntervalId);
