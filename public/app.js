@@ -46,11 +46,18 @@ function passagesFromLibre(result, group) {
   for (const visit of result.passages) {
     const status = String(visit.departureStatus || "").toLowerCase();
     if (status === "cancelled" || status === "canceled") continue;
-    const destination = visit.destinationDisplay || visit.destinationName ||
+    // PRIM peut abréger destinationDisplay ("Pte de Clichy") alors que
+    // destinationName contient le nom complet ("Porte de Clichy").
+    // Comparer toutes les variantes pour ne pas écarter un passage valide.
+    const destination = visit.destinationName || visit.destinationDisplay ||
       visit.directionName || visit.destination || "";
-    const normalized = normalizeDestination(destination);
+    const names = [
+      visit.destinationDisplay, visit.destinationName,
+      visit.directionName, visit.destination
+    ].map(normalizeDestination).filter(Boolean);
     const direction = group.directions.find(d =>
-      d.matches.some(word => normalized.includes(normalizeDestination(word))));
+      d.matches.some(word => names.some(name =>
+        name.includes(normalizeDestination(word)))));
     if (!direction) continue;
     const rawTime = visit.expectedDepartureTime || visit.expectedArrivalTime ||
       visit.aimedDepartureTime;
