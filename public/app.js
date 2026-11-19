@@ -111,9 +111,7 @@ async function refreshAll() {
   refreshButton.disabled = true;
   try {
     await Promise.all(groups.map(g => refreshGroup(g.id)));
-    notice.textContent = autoRefreshPaused
-      ? PAUSED_MESSAGE
-      : "Horaires PRIM pour les arrêts identifiés. Aucun résultat fictif.";
+    if (autoRefreshPaused) notice.textContent = PAUSED_MESSAGE;
   } finally { refreshButton.disabled = false; polling = false; }
 }
 async function init() {
@@ -124,7 +122,7 @@ async function init() {
     board.replaceChildren();
     groups.forEach(renderGroup);
     notice.textContent = config.keyConfigured
-      ? "Clé PRIM active. Les arrêts identifiés sont actualisés automatiquement."
+      ? ""
       : "Clé PRIM absente : déployer le secret PRIM_API_KEY dans Cloudflare pour activer les horaires.";
     await refreshAll();
   } catch (error) {
@@ -181,7 +179,10 @@ function startAutomaticRefresh() {
 }
 
 refreshButton.addEventListener("click", () => {
-  if (autoRefreshPaused) startAutomaticRefresh();
+  if (autoRefreshPaused) {
+    startAutomaticRefresh();
+    notice.textContent = "";
+  }
   refreshAll();
 });
 document.addEventListener("visibilitychange", () => {
