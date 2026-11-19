@@ -30,3 +30,15 @@ Tableau simple des 6 directions de bus définies dans `shared/services.js`, insp
 - https://prim.iledefrance-mobilites.fr/fr/aide-et-contact/documentation/prise-en-main-des-api/prise-en-main-des-api-prochains-passages/structure-des-requetes-parametres-dappel
 - https://prim.iledefrance-mobilites.fr/fr/aide-et-contact/documentation/prise-en-main-des-api/prise-en-main-des-api-prochains-passages/exemple-de-reponses-niveau-quai-retour
 - https://prim.iledefrance-mobilites.fr/fr/apis/idfm-navitia-general-v2
+
+## Validation production — 19/11/2026
+
+Hébergement déclaré : https://prim.14ffffff.com/ (même Worker que https://ecran-prim.helloscript.workers.dev/).
+
+L'utilisateur a fourni la réponse JSON de `/api/diagnostics` : `keyConfigured: true`, `primHttpStatus: 200`, `primSiriResponseValid: true`, `latencyMs: 43`, `checkedAt: 2026-11-19T16:18:29.140Z` et `reference: STIF:StopPoint:Q:463158:`.
+
+**Conclusion limitée** : la présence de la clé secrète Cloudflare, l'accessibilité de l'API Prochains passages PRIM pour la référence de démonstration et le format JSON/SIRI ont été confirmés par ce diagnostic. Cette référence est un exemple technique, **pas l'un des arrêts métier demandés**. Les 6 directions 163/175/178 n'ont pas encore été validées avec leurs identifiants de quai.
+
+**Étape suivante** : consulter `/api/discover?group=175-soljenitsyne`, `/api/discover?group=175-courbevoie-europe`, `/api/discover?group=178-europe` et `/api/discover?group=163-plaisance`, confronter les références candidates aux référentiels IDFM et tester `/api/passages` pour chaque quai. Ne pas activer de références non validées par défaut.
+
+**Vigilance quota** : si 6 références sont interrogées toutes les 180 secondes en continu pendant 24 heures et que le cache expire entre deux rafraîchissements, cela peut consommer jusqu'à 2 880 requêtes PRIM/jour. Vérifier le quota réel attribué à la clé (les comptes avec limite de 1 000/jour seraient insuffisants), adapter l'actualisation ou demander une hausse de quota avant un écran permanent.
