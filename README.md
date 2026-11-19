@@ -5,8 +5,9 @@ Première version technique d'un tableau de prochains passages à consulter dans
 ## Périmètre
 - 175 · Soljenitsyne → Les Bruyères
 - 175 · Courbevoie – Europe → Porte de Saint-Cloud
-- 178 · Europe → La Défense **et** Gennevilliers
-- 163 · Plaisance → Porte de Clichy **et** Nanterre – Préfecture RER
+- 178 · Europe → La Défense
+- 163 · Plaisance → Porte de Clichy (carte indépendante)
+- 163 · Plaisance → Nanterre – Préfecture RER (carte indépendante)
 
 ## Statut (19/11/2026)
 **Connexion PRIM confirmée sur l'instance Cloudflare par le diagnostic de l'utilisateur (HTTP 200 et SIRI Lite valide).** Les identifiants de zones et plusieurs quais physiques des trois pôles ont été retrouvés dans une copie publique GTFS IDFM ; le lien précis **ligne + quai + sens** reste à confirmer avec le référentiel `arrets-lignes` et des prochains passages réels. Le code gère les erreurs et ne simule aucun horaire.
@@ -23,7 +24,7 @@ npm run dev
 
 Ouvrir l'adresse locale indiquée par Wrangler. Dans chaque carte, déplier **Configurer les identifiants PRIM**, lancer **Chercher les quais IDFM**, sélectionner les bons quais (ou saisir les références), puis enregistrer. Les références sont conservées dans le stockage local de ce navigateur et ne sont **pas** synchronisées entre appareils.
 
-La recherche utilise désormais les jeux publics IDFM `arrets-lignes` et `arrets` (sans souscription Navitia). Si ces données sont indisponibles, saisir les `MonitoringRef` manuellement. Pour les groupes en double sens, choisir une référence de zone couvrant les deux directions ou ajouter **deux** références de quai.
+La recherche utilise désormais les jeux publics IDFM `arrets-lignes` et `arrets` (sans souscription Navitia). Si ces données sont indisponibles, saisir les `MonitoringRef` manuellement. Chaque carte correspond désormais à **un seul sens**. Les deux cartes 163 ont des références de quai indépendantes. Au premier chargement, si elles ne disposent pas encore d'un réglage propre, elles récupèrent chacune l'ancienne configuration locale de `163-plaisance` ; la modifier ensuite sur une carte n'affecte pas l'autre.
 
 ## Déployer sur Cloudflare
 ```sh

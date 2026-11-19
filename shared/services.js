@@ -13,17 +13,16 @@ export const GROUPS = [
   {
     id: "178-europe", line: "178", lineRef: "STIF:Line::C01199:",
     stop: "Europe", search: "Europe La Garenne Colombes",
-    directions: [
-      { id: "defense", label: "La Défense", matches: ["la defense"] },
-      { id: "gennevilliers", label: "Gennevilliers", matches: ["gennevilliers", "vieux chemin de saint denis"] }
-    ]
+    directions: [{ id: "defense", label: "La Défense", matches: ["la defense"] }]
   },
   {
-    id: "163-plaisance", line: "163", lineRef: "STIF:Line::C01185:",
+    id: "163-plaisance-clichy", line: "163", lineRef: "STIF:Line::C01185:",
     stop: "Plaisance", search: "Plaisance La Garenne Colombes",
-    directions: [
-      { id: "clichy", label: "Porte de Clichy", matches: ["porte de clichy"] },
-      { id: "nanterre", label: "Nanterre – Préfecture RER", matches: ["nanterre prefecture", "charlebourg"] }
-    ]
+    directions: [{ id: "clichy", label: "Porte de Clichy", matches: ["porte de clichy"] }]
+  },
+  {
+    id: "163-plaisance-nanterre", line: "163", lineRef: "STIF:Line::C01185:",
+    stop: "Plaisance", search: "Plaisance La Garenne Colombes",
+    directions: [{ id: "nanterre", label: "Nanterre – Préfecture RER", matches: ["nanterre prefecture", "charlebourg"] }]
   }
 ];

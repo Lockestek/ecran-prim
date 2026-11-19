@@ -14,7 +14,13 @@ function el(tag, className, text) {
 }
 function refsFor(group) {
   try {
-    const stored = JSON.parse(localStorage.getItem("ecran-prim:" + group.id) || "[]");
+    const saved = localStorage.getItem("ecran-prim:" + group.id);
+    // Chaque sens de la 163 dispose de sa propre configuration. En l'absence
+    // d'une valeur propre, reprendre l'ancienne valeur commune sans l'effacer.
+    const legacy = group.id.startsWith("163-plaisance-")
+      ? localStorage.getItem("ecran-prim:163-plaisance")
+      : null;
+    const stored = JSON.parse(saved ?? legacy ?? "[]");
     return Array.isArray(stored) ? [...new Set(stored.filter(Boolean))] : [];
   } catch { return []; }
 }
@@ -51,12 +57,12 @@ function renderGroup(group) {
   const details = document.createElement("details");
   const summary = el("summary", "", "Configurer les identifiants PRIM");
   details.append(summary);
-  const label = el("label", "", "MonitoringRef (un par ligne ; deux quais possibles pour deux sens)");
+  const label = el("label", "", "MonitoringRef (quai ou zone de cet arrêt)");
   const area = el("textarea");
   area.rows = 2;
   area.value = refsFor(group).join("\n");
   area.placeholder = "STIF:StopPoint:Q:123456:\nou STIF:StopArea:SP:12345:";
-  details.append(label, area, el("p", "hint", "Pour un arrêt dans les deux sens : utiliser une zone d'arrêt couvrant les deux, ou saisir les deux références de quai. Vérifier les directions dans les résultats."));
+  details.append(label, area, el("p", "hint", "Sélectionner un quai correspondant à la direction affichée. Vérifier la destination dans les résultats PRIM."));
   const actions = el("div", "actions");
   const save = el("button", "", "Enregistrer");
   save.addEventListener("click", () => {
@@ -67,7 +73,7 @@ function renderGroup(group) {
   const candidates = el("div", "candidates");
   discover.addEventListener("click", async () => {
     discover.disabled = true;
-    candidates.replaceChildren(el("span", "hint", "Recherche Navitia…"));
+    candidates.replaceChildren(el("span", "hint", "Recherche IDFM…"));
     try {
       const data = await getJSON("/api/discover?group=" + encodeURIComponent(group.id));
       candidates.replaceChildren();

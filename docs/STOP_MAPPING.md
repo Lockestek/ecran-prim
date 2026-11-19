@@ -2,14 +2,15 @@
 
 ## Codes GTFS de regroupement et arrêts physiques identifiés
 
-Les **quatre sélections fonctionnelles** demandées correspondent à **trois pôles physiques** : `Courbevoie – Europe` (175) et `Europe` (178) partagent la même zone commerciale `IDFM:72120`.
+Les **cinq cartes fonctionnelles** (dont deux pour la 163) correspondent à **trois pôles physiques** : `Courbevoie – Europe` (175) et `Europe` (178) partagent la même zone commerciale `IDFM:72120`.
 
 | Groupe | Commune | Pôle GTFS (parent_station) | Quai(x) GTFS disponibles dans le pôle |
 | --- | --- | --- | --- |
 | 175-soljenitsyne | Puteaux | `IDFM:71427` | `IDFM:28786`, `IDFM:29007`, `IDFM:37781` |
 | 175-courbevoie-europe | Courbevoie | `IDFM:72120` | `IDFM:36808`, `IDFM:36863`, `IDFM:39426`, `IDFM:39427`, `IDFM:420557`, `IDFM:471433` |
 | 178-europe | Courbevoie | `IDFM:72120` | mêmes 6 quais que ci-dessus, **pas tous desservis par la 178** |
-| 163-plaisance | La Garenne-Colombes | `IDFM:73876` | `IDFM:26967`, `IDFM:483464` |
+| 163-plaisance-clichy | La Garenne-Colombes | `IDFM:73876` | `IDFM:26967`, `IDFM:483464` |
+| 163-plaisance-nanterre | La Garenne-Colombes | `IDFM:73876` | `IDFM:26967`, `IDFM:483464` |
 
 *Méthode :* lecture du fichier `stops.txt` du GTFS IDFM public recopié dans le dépôt `setec-labs/hackaviz-2026/data/input/IDFM-gtfs-0511/`, avec comparaison des coordonnées et du `parent_station`. La copie GTFS n'est pas une interrogation live de PRIM et sa date exacte de validité n'a pas été corroborée par un appel à la base Open Data aujourd'hui.
 
@@ -31,8 +32,9 @@ Si `candidates=[]`, examiner d'abord `diagnostics.lineStopsReturned` et `diagnos
 | --- | --- | --- | --- | --- |
 | 175-soljenitsyne | STIF:Line::C01196: | Soljenitsyne | Les Bruyères | **À identifier** |
 | 175-courbevoie-europe | STIF:Line::C01196: | Courbevoie – Europe | Porte de Saint-Cloud | **À identifier** |
-| 178-europe | STIF:Line::C01199: | Europe | La Défense ; Gennevilliers / Vieux Chemin de Saint-Denis | **À identifier, 2 sens** |
-| 163-plaisance | STIF:Line::C01185: | Plaisance | Porte de Clichy ; Nanterre – Préfecture RER | **À identifier, 2 sens** |
+| 178-europe | STIF:Line::C01199: | Europe | La Défense uniquement | `IDFM:72120` et `IDFM:36863` : passages observés par l'utilisateur le 19/11/2026 |
+| 163-plaisance-clichy | STIF:Line::C01185: | Plaisance | Porte de Clichy | **À identifier pour ce sens** |
+| 163-plaisance-nanterre | STIF:Line::C01185: | Plaisance | Nanterre – Préfecture RER | **À identifier pour ce sens** |
 
 Les références de **lignes** viennent des pages publiques Bonjour RATP et doivent être revérifiées à l'intégration PRIM :
 - https://www.bonjour-ratp.fr/lignes-bus/ratp-cap-boucle-nord-de-seine-ligne-175-c01196/
@@ -42,7 +44,7 @@ Les références de **lignes** viennent des pages publiques Bonjour RATP et doiv
 ## Protocole pour établir le mapping
 1. Depuis PRIM, obtenir une clé API personnelle et vérifier l'accès `stop-monitoring`.
 2. Consulter le référentiel des arrêts et les relations, ou le service de recherche de candidats via `/api/discover?group=<id>`.
-3. Identifier **le quai dans le bon sens** : `STIF:StopPoint:Q:<ArRId>:`. Pour une ligne suivie dans les deux sens, préférer une zone `STIF:StopArea:SP:<ZdAId>:` dont le périmètre est confirmé, ou configurer 2 quais.
+3. Identifier **le quai dans le bon sens** : `STIF:StopPoint:Q:<ArRId>:`. Chaque carte ne suit désormais qu'une direction ; les références 163 doivent être configurées indépendamment.
 4. Tester directement l'URL `/api/passages?group=<id>&ref=<ref>` et vérifier les `destination` / `directionId`.
 5. Reporter ici les références vérifiées, leur date de vérification et la méthode d'identification. Ne pas renseigner de faux IDs au démarrage.
 

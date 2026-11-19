@@ -5,7 +5,8 @@ const STOP_FIELDS = {
   "175-soljenitsyne": { town: "Puteaux", aliases: ["soljenitsyne"] },
   "175-courbevoie-europe": { town: "Courbevoie", aliases: ["europe", "courbevoie europe"] },
   "178-europe": { town: "Courbevoie", aliases: ["europe", "courbevoie europe"] },
-  "163-plaisance": { town: "La Garenne-Colombes", aliases: ["plaisance"] }
+  "163-plaisance-clichy": { town: "La Garenne-Colombes", aliases: ["plaisance"] },
+  "163-plaisance-nanterre": { town: "La Garenne-Colombes", aliases: ["plaisance"] }
 };
 
 /** Public open-data endpoint (no PRIM secret). Offset pagination avoids missing stops. */
