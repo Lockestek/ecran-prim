@@ -13,7 +13,7 @@ function createNode() {
     replaceChildren(...nodes) { this.children = [...nodes]; }
   };
 }
-test("les cinq cartes passent par /api/libre, filtrent les sens et mutualisent Plaisance", async () => {
+test("les cinq cartes passent par /api/libre, chaque sens de Plaisance interroge son quai", async () => {
   const now = Date.now();
   const future = new Date(now + 600000).toISOString();
   const makeVisit = (destination, status = "onTime") => ({
@@ -40,9 +40,15 @@ test("les cinq cartes passent par /api/libre, filtrent les sens et mutualisent P
         destinationDisplay: "Pte de Clichy",
         destinationName: "Porte de Clichy",
         directionName: "Porte de Clichy"
-      },
-      makeVisit("Nanterre – Préfecture RER")
-    ]
+      }
+    ],
+    // Autre quai PRIM : affichage abrégé, terminus complet disponible.
+    "163|IDFM:26967": [{
+      ...makeVisit("Nant.pref. RER"),
+      destinationDisplay: "Nant.pref. RER",
+      destinationName: "Nanterre - Préfecture <RER>",
+      directionName: "Nanterre - Préfecture RER"
+    }]
   };
   const fetch = async path => {
     routes.push(path);
@@ -66,12 +72,13 @@ test("les cinq cartes passent par /api/libre, filtrent les sens et mutualisent P
   // Attendre que init() ait chargé la config et toutes les requêtes asynchrones.
   for (let i=0;i<8;i++) await new Promise(resolve=>setImmediate(resolve));
   assert.equal(board.children.length,5);
-  assert.equal(routes.filter(r=>r.startsWith("/api/libre?")).length,4);
+  assert.equal(routes.filter(r=>r.startsWith("/api/libre?")).length,5);
   assert.equal(routes.filter(r=>r.startsWith("/api/passages?")).length,0);
-  assert.equal(routes.filter(r=>r.includes("line=163")).length,1);
-  assert.match(routes.find(r=>r.includes("line=163")),/ref=IDFM%3A483464/);
+  const urls163 = routes.filter(r=>r.includes("line=163")).map(r=>new URL(r,"https://test.invalid"));
+  assert.equal(urls163.length,2);
+  assert.deepEqual(urls163.map(u=>u.searchParams.get("ref")).sort(), ["IDFM:26967","IDFM:483464"]);
   assert.deepEqual(GROUPS.filter(g=>g.line==="163").map(g=>g.refs),
-    [["IDFM:483464"], ["IDFM:483464"]]);
+    [["IDFM:483464"], ["IDFM:26967"]]);
   for (const card of board.children) {
     const times = card.children[1].children[1];
     assert.equal(times.children.length,1);
