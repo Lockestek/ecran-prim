@@ -63,7 +63,7 @@ function renderGroup(group) {
     saveRefs(group, area.value);
     refreshGroup(group.id);
   });
-  const discover = el("button", "", "Chercher les candidats");
+  const discover = el("button", "", "Chercher les quais IDFM");
   const candidates = el("div", "candidates");
   discover.addEventListener("click", async () => {
     discover.disabled = true;
@@ -71,9 +71,16 @@ function renderGroup(group) {
     try {
       const data = await getJSON("/api/discover?group=" + encodeURIComponent(group.id));
       candidates.replaceChildren();
-      if (!data.candidates.length) candidates.append(el("p", "hint", "Aucun candidat trouvé. Renseigner une référence manuellement."));
+      if (!data.candidates.length) {
+        const checked = data.diagnostics?.lineStopsReturned ?? "?";
+        candidates.append(el("p", "hint", "Aucun quai trouvé dans le référentiel : " + checked + " arrêts contrôlés sur la ligne. Vérifier le diagnostic IDFM, la commune et le nom."));
+      } else {
+        candidates.append(el("p", "hint", "Références officielles ArR pour cette ligne. Le sens de chaque quai reste à vérifier dans les passages PRIM."));
+      }
       for (const candidate of data.candidates) {
-        const choose = el("button", "", "Ajouter · " + candidate.name + (candidate.municipality ? " (" + candidate.municipality + ")" : "") + " · " + candidate.ref);
+        const choose = el("button", "", "Ajouter · " + candidate.name + (candidate.town ? " (" + candidate.town + ")" : "") +
+          " · " + candidate.ref +
+          (candidate.verifiedInPhysicalRegistry ? " · Référentiel ArR confirmé" : " · Référentiel ArR non recoupé"));
         choose.addEventListener("click", () => {
           const refs = [...new Set([...area.value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean), candidate.ref])];
           area.value = refs.join("\n");
