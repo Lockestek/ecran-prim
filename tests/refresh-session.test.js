@@ -29,6 +29,7 @@ async function createPage(config = {}) {
   const elements = {
     refresh: button, clock, notice, board,
     "refresh-label": { textContent: "Actualiser" },
+    "refresh-icon": { textContent: "↻" },
     "last-updated": { textContent: "" }
   };
   const document = {
@@ -94,6 +95,7 @@ test("après 15 minutes, suspension, bouton jaune et aucune reprise par visibili
   await page.advance(60_000);
   assert.equal(page.button.classList.contains("refresh-paused"), true);
   assert.equal(page.refreshLabel.textContent, "Reprendre les horaires");
+  assert.equal(page.button.classList.contains("refresh-paused"), true);
   assert.equal(page.notice.textContent, "");
   page.document.hidden = true;
   page.visibilityChange();
