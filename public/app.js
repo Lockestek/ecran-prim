@@ -95,14 +95,11 @@ function renderGroup(group, parent) {
     const rows = el("div", "passage-list");
     for (let index = 0; index < 2; index++) {
       const row = el("div", "passage-row");
-      row.hidden = true;
-      row.append(el("span", "passage-destination", ""), el("span", "time", ""));
+      row.append(el("span", "passage-destination", "—"), el("span", "time", "—"));
       rows.append(row);
     }
-    const empty = el("p", "passage-empty", "Chargement…");
-    section.append(empty);
     section.append(rows);
-    directions.set(direction.id, { heading, rows, empty });
+    directions.set(direction.id, { heading, rows });
     card.append(section);
   }
 
@@ -114,24 +111,26 @@ function renderPassages(groupId) {
   const item = state.get(groupId);
   const { passages, group, directions, error } = item;
   for (const direction of group.directions) {
-    const { heading, rows, empty } = directions.get(direction.id);
+    const { heading, rows } = directions.get(direction.id);
     const selected = nextPassages(passages, direction.id);
     heading.textContent = selected[0]?.directionName || direction.fallbackLabel || "Direction indisponible";
-    empty.hidden = selected.length > 0;
-    empty.textContent = error ? "Horaires indisponibles" : "Aucun passage annoncé";
-    const sameDestination = selected.length > 0 && selected.every(p => p.destinationName === selected[0].destinationName);
     const rowNodes = [...rows.children];
     for (let index = 0; index < rowNodes.length; index++) {
       const row = rowNodes[index];
       const name = row.querySelector(".passage-destination");
       const time = row.querySelector(".time");
       const passage = selected[index];
-      row.hidden = !passage;
-      if (!passage) continue;
+      if (!passage) {
+        name.textContent = index === 0 ? (error ? "Horaires indisponibles" : "Aucun prochain passage disponible") : "Aucun autre passage";
+        time.textContent = "—";
+        time.classList.add("time-unavailable");
+        time.removeAttribute("title");
+        row.classList.remove("passage-stale");
+        continue;
+      }
       const at = new Date(passage.at);
       const mins = Math.max(0, Math.ceil((at.getTime() - Date.now()) / 60000));
-      name.textContent = sameDestination ? (index === 0 ? "Prochains passages" : "") : (passage.destinationName || "Destination indisponible");
-      name.classList.toggle("visually-hidden", sameDestination && index > 0);
+      name.textContent = passage.destinationName || "Destination indisponible";
       const expired = at.getTime() < Date.now() - 90000;
       time.textContent = expired ? "Horaire dépassé" : (mins === 0 ? "À quai" : mins + " min");
       time.title = "Passage estimé à " + formatter.format(at);
