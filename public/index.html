@@ -11,16 +11,14 @@
 <body>
   <main class="shell">
     <header class="header">
-      <div>
-        <h1>Mes bus</h1>
-      </div>
+      <h1 id="clock" aria-label="Heure actuelle">--:--</h1>
       <div class="controls">
+        <p id="last-updated" class="last-updated" aria-live="polite"></p>
         <button id="refresh" type="button" aria-label="Actualiser les horaires"><span class="button-icon" aria-hidden="true">↻</span><span id="refresh-label">Actualiser</span></button>
       </div>
     </header>
     <section id="board" class="board" aria-label="Horaires des bus"></section>
     <p id="notice" class="notice" role="status" aria-live="polite"></p>
-    <p id="last-updated" class="last-updated" aria-live="polite"></p>
   </main>
 </body>
 </html>
