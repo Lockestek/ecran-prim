@@ -10,7 +10,7 @@ export const GROUPS = [
   },
   {
     id: "175-courbevoie-europe", line: "175", lineRef: "STIF:Line::C01196:",
-    stop: "Courbevoie – Europe", search: "Courbevoie Europe", refs: ["IDFM:471433"],
+    stop: "Courbevoie – Europe", search: "Courbevoie Europe", refs: ["IDFM:36863"],
     directions: [{ id: "saint-cloud", label: "Porte de Saint-Cloud", matches: ["porte de saint cloud", "porte de st cloud"] }]
   },
   {

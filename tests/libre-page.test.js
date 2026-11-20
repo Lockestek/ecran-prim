@@ -31,7 +31,7 @@ test("les cinq cartes passent par /api/libre, chaque sens de Plaisance interroge
   };
   const responses = {
     "175|IDFM:71427": [makeVisit("Les Bruyères")],
-    "175|IDFM:471433": [makeVisit("Porte de Saint-Cloud"), makeVisit("Porte de Saint-Cloud", "cancelled")],
+    "175|IDFM:36863": [makeVisit("Porte de Saint-Cloud"), makeVisit("Porte de Saint-Cloud", "cancelled")],
     "178|IDFM:72120": [makeVisit("La Défense")],
     // Réponse réelle de PRIM : destinationDisplay abrégée, nom complet présent.
     "163|IDFM:483464": [
@@ -76,9 +76,9 @@ test("les cinq cartes passent par /api/libre, chaque sens de Plaisance interroge
   assert.equal(routes.filter(r=>r.startsWith("/api/passages?")).length,0);
   const urls175 = routes.filter(r=>r.includes("line=175")).map(r=>new URL(r,"https://test.invalid"));
   assert.equal(urls175.length, 2);
-  assert.deepEqual(urls175.map(u=>u.searchParams.get("ref")).sort(), ["IDFM:471433", "IDFM:71427"]);
+  assert.deepEqual(urls175.map(u=>u.searchParams.get("ref")).sort(), ["IDFM:36863", "IDFM:71427"]);
   assert.deepEqual(GROUPS.filter(g=>g.line==="175").map(g=>g.refs),
-    [["IDFM:71427"], ["IDFM:471433"]]);
+    [["IDFM:71427"], ["IDFM:36863"]]);
   assert.ok(GROUPS.filter(g=>g.line==="175").every(g=>g.refStatus !== "candidate"));
   const urls163 = routes.filter(r=>r.includes("line=163")).map(r=>new URL(r,"https://test.invalid"));
   assert.equal(urls163.length,2);
