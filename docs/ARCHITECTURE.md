@@ -41,7 +41,7 @@ Le Worker reconnaît les lignes à partir de leur `LineRef` ou du `PublishedLine
 - **175** : `STIF:Line::C01196:`
 - **178** : `STIF:Line::C01199:`
 
-Le navigateur filtre ensuite les sens en comparant `destinationDisplay`, `destinationName`, `directionName` et `destination` aux termes `directions[].matches` du groupe. Les annulations sont exclues ; les horaires absents ou dépassés de plus de 90 secondes sont ignorés. Un passage affiché provient toujours de PRIM, jamais d'une simulation.
+Le navigateur filtre ensuite les sens en comparant `destinationDisplay`, `destinationName`, `directionName` et `destination` aux termes `directions[].matches` du groupe. Le titre visible est fourni par `passages[].destinationDisplay` du prochain passage retenu (abréviations PRIM conservées), avec repli sur `destinationName`, `directionName` puis `destination` uniquement si le champ est absent. Sans passage exploitable, le titre affiche « Destination indisponible ». Les critères `directions[].matches` servent uniquement à identifier la direction ; aucun libellé de destination n'est codé en dur dans la configuration. Les annulations sont exclues ; les horaires absents ou dépassés de plus de 90 secondes sont ignorés. Un passage affiché provient toujours de PRIM, jamais d'une simulation.
 
 ## 2. Déploiement Cloudflare
 

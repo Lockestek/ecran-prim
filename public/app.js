@@ -52,8 +52,12 @@ function passagesFromLibre(result, group) {
     // PRIM peut abréger destinationDisplay ("Pte de Clichy") alors que
     // destinationName contient le nom complet ("Porte de Clichy").
     // Comparer toutes les variantes pour ne pas écarter un passage valide.
-    const destination = visit.destinationName || visit.destinationDisplay ||
-      visit.directionName || visit.destination || "";
+    // Le titre visible vient de PRIM : privilégier le libellé d'affichage
+    // officiel, y compris lorsqu'il est abrégé ("Pte de St-Cloud").
+    const destination = [
+      visit.destinationDisplay, visit.destinationName,
+      visit.directionName, visit.destination
+    ].find(value => typeof value === "string" && value.trim())?.trim() || "";
     const names = [
       visit.destinationDisplay, visit.destinationName,
       visit.directionName, visit.destination
@@ -119,12 +123,11 @@ function renderGroup(group, parent) {
   lineBadge.dataset.line = group.line;
   top.append(lineBadge);
   const desc = el("div", "route-heading");
-  // Les cinq groupes actuels possèdent chacun une destination ; les
-  // éventuelles destinations futures restent affichées sans perte.
+  // Les titres des directions seront complétés à partir des passages PRIM.
   const directions = new Map();
   for (const direction of group.directions) {
     const section = el("section", "direction");
-    const heading = el("h3", "destination", direction.label);
+    const heading = el("h3", "destination", "Destination indisponible");
     const origin = el("span", "origin", group.stop);
     const text = el("div", "destination-text");
     text.append(heading, origin);
@@ -140,7 +143,7 @@ function renderGroup(group, parent) {
     row.append(times);
     section.append(row);
     card.append(section);
-    directions.set(direction.id, times);
+    directions.set(direction.id, { heading, times });
   }
   top.append(desc);
   card.prepend(top);
@@ -154,10 +157,11 @@ function renderPassages(groupId) {
   const item = state.get(groupId);
   const { passages, group, directions, error } = item;
   for (const direction of group.directions) {
-    const target = directions.get(direction.id);
+    const { heading, times: target } = directions.get(direction.id);
     target.replaceChildren();
     const selected = passages.filter(p => p.directionId === direction.id)
       .sort((a, b) => a.at.localeCompare(b.at)).slice(0, 3);
+    heading.textContent = selected[0]?.destination || "Destination indisponible";
     if (!selected.length) {
       target.append(el("span", "empty", error || (refsFor(group).length ? "Aucun prochain passage disponible" : "Identifiant PRIM non validé")));
       continue;

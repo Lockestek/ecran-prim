@@ -4,16 +4,27 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { GROUPS } from "../shared/services.js";
 
-function createNode() {
+function createNode(tag = "div") {
   return {
-    children: [], textContent: "", dataset: {}, disabled: false,
+    tag, children: [], textContent: "", className: "", dataset: {}, disabled: false,
     classList: { add() {}, remove() {} },
-    addEventListener() {}, removeAttribute() {},
+    addEventListener() {}, removeAttribute() {}, setAttribute() {},
     append(...nodes) { this.children.push(...nodes); },
+    prepend(...nodes) { this.children.unshift(...nodes); },
     replaceChildren(...nodes) { this.children = [...nodes]; }
   };
 }
-test("les cinq cartes passent par /api/libre, chaque sens de Plaisance interroge son quai", async () => {
+function findByClass(root, className) {
+  const found = [];
+  function walk(node) {
+    if (!node || typeof node !== "object") return;
+    if (String(node.className || "").split(/\s+/).includes(className)) found.push(node);
+    for (const child of node.children || []) walk(child);
+  }
+  walk(root);
+  return found;
+}
+test("les cinq cartes lisent la destination affichée depuis /api/libre, pas la configuration", async () => {
   const now = Date.now();
   const future = new Date(now + 600000).toISOString();
   const makeVisit = (destination, status = "onTime") => ({
@@ -22,27 +33,35 @@ test("les cinq cartes passent par /api/libre, chaque sens de Plaisance interroge
   const routes = [];
   const board = createNode();
   const refresh = createNode();
-  const nodes = {board, refresh, clock: createNode(), notice: createNode()};
+  const nodes = {
+    board, refresh, clock: createNode(), notice: createNode(),
+    "last-updated": createNode(), "auto-label": createNode(), "auto-state": createNode()
+  };
   const document = {
     hidden: false,
-    createElement: () => createNode(),
+    createElement: tag => createNode(tag),
+    createTextNode: text => ({ textContent: text, children: [] }),
     getElementById: id => nodes[id],
     addEventListener() {}
   };
   const responses = {
     "175|IDFM:71427": [makeVisit("Les Bruyères")],
-    "175|IDFM:36863": [makeVisit("Porte de Saint-Cloud"), makeVisit("Porte de Saint-Cloud", "cancelled")],
-    "178|IDFM:72120": [makeVisit("La Défense")],
-    // Réponse réelle de PRIM : destinationDisplay abrégée, nom complet présent.
-    "163|IDFM:483464": [
+    "175|IDFM:36863": [
       {
-        ...makeVisit("Pte de Clichy"),
-        destinationDisplay: "Pte de Clichy",
-        destinationName: "Porte de Clichy",
-        directionName: "Porte de Clichy"
-      }
+        ...makeVisit("Porte de Saint-Cloud"),
+        destinationDisplay: "Pte de St-Cloud",
+        destinationName: "Porte de Saint-Cloud",
+        directionName: "Porte de Saint-Cloud"
+      },
+      makeVisit("Porte de Saint-Cloud", "cancelled")
     ],
-    // Autre quai PRIM : affichage abrégé, terminus complet disponible.
+    "178|IDFM:72120": [makeVisit("La Défense")],
+    "163|IDFM:483464": [{
+      ...makeVisit("Pte de Clichy"),
+      destinationDisplay: "Pte de Clichy",
+      destinationName: "Porte de Clichy",
+      directionName: "Porte de Clichy"
+    }],
     "163|IDFM:26967": [{
       ...makeVisit("Nant.pref. RER"),
       destinationDisplay: "Nant.pref. RER",
@@ -53,41 +72,45 @@ test("les cinq cartes passent par /api/libre, chaque sens de Plaisance interroge
   const fetch = async path => {
     routes.push(path);
     if (path === "/api/config") {
-      return { ok:true, json:async()=>({groups:GROUPS,keyConfigured:true}) };
+      return { ok: true, json: async () => ({ groups: GROUPS, keyConfigured: true }) };
     }
-    const u = new URL(path,"https://test.invalid");
-    assert.equal(u.pathname,"/api/libre");
-    const key = u.searchParams.get("line")+"|"+u.searchParams.get("ref");
+    const u = new URL(path, "https://test.invalid");
+    assert.equal(u.pathname, "/api/libre");
+    const key = u.searchParams.get("line") + "|" + u.searchParams.get("ref");
     assert.ok(key in responses, "Référence inconnue : " + key);
-    return {ok:true,json:async()=>({
-      line:u.searchParams.get("line"),fetchedAt:new Date(now).toISOString(),
-      passages:responses[key]
-    })};
+    return { ok: true, json: async () => ({
+      line: u.searchParams.get("line"), fetchedAt: new Date(now).toISOString(),
+      passages: responses[key]
+    }) };
   };
   const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
   runInNewContext(source, {
-    document,fetch,Date,Intl,Map,Set,Promise,URL,
-    setInterval(){return 1;},setTimeout(){return 2;},clearInterval(){},clearTimeout(){}
+    document, fetch, Date, Intl, Map, Set, Promise, URL,
+    setInterval() { return 1; }, setTimeout() { return 2; },
+    clearInterval() {}, clearTimeout() {}
   });
-  // Attendre que init() ait chargé la config et toutes les requêtes asynchrones.
-  for (let i=0;i<8;i++) await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(board.children.length,5);
-  assert.equal(routes.filter(r=>r.startsWith("/api/libre?")).length,5);
-  assert.equal(routes.filter(r=>r.startsWith("/api/passages?")).length,0);
-  const urls175 = routes.filter(r=>r.includes("line=175")).map(r=>new URL(r,"https://test.invalid"));
-  assert.equal(urls175.length, 2);
-  assert.deepEqual(urls175.map(u=>u.searchParams.get("ref")).sort(), ["IDFM:36863", "IDFM:71427"]);
-  assert.deepEqual(GROUPS.filter(g=>g.line==="175").map(g=>g.refs),
+  for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(board.children.length, 3, "trois sections par arrêt");
+  assert.equal(findByClass(board, "route-card").length, 5);
+  assert.equal(routes.filter(r => r.startsWith("/api/libre?")).length, 5);
+  assert.equal(routes.filter(r => r.startsWith("/api/passages?")).length, 0);
+  const urls175 = routes.filter(r => r.includes("line=175")).map(r => new URL(r, "https://test.invalid"));
+  assert.deepEqual(urls175.map(u => u.searchParams.get("ref")).sort(), ["IDFM:36863", "IDFM:71427"]);
+  assert.deepEqual(GROUPS.filter(g => g.line === "175").map(g => g.refs),
     [["IDFM:71427"], ["IDFM:36863"]]);
-  assert.ok(GROUPS.filter(g=>g.line==="175").every(g=>g.refStatus !== "candidate"));
-  const urls163 = routes.filter(r=>r.includes("line=163")).map(r=>new URL(r,"https://test.invalid"));
-  assert.equal(urls163.length,2);
-  assert.deepEqual(urls163.map(u=>u.searchParams.get("ref")).sort(), ["IDFM:26967","IDFM:483464"]);
-  assert.deepEqual(GROUPS.filter(g=>g.line==="163").map(g=>g.refs),
+  const urls163 = routes.filter(r => r.includes("line=163")).map(r => new URL(r, "https://test.invalid"));
+  assert.deepEqual(urls163.map(u => u.searchParams.get("ref")).sort(), ["IDFM:26967", "IDFM:483464"]);
+  assert.deepEqual(GROUPS.filter(g => g.line === "163").map(g => g.refs),
     [["IDFM:483464"], ["IDFM:26967"]]);
-  for (const card of board.children) {
-    const times = card.children[1].children[1];
-    assert.equal(times.children.length,1);
-    assert.match(times.children[0].textContent,/min/);
-  }
+
+  // Les intitulés abrégés de PRIM doivent apparaître tels quels :
+  // jamais le libellé complet configuré pour reconnaître la direction.
+  const headings = findByClass(board, "destination").map(node => node.textContent).sort();
+  assert.deepEqual(headings,
+    ["Les Bruyères", "Pte de St-Cloud", "La Défense", "Pte de Clichy", "Nant.pref. RER"].sort());
+  assert.ok(GROUPS.every(g => g.directions.every(d => !("label" in d))));
+  const times = findByClass(board, "time");
+  assert.equal(times.length, 5, "les passages annulés sont exclus");
+  assert.ok(times.every(node => /min/.test(node.textContent)));
 });

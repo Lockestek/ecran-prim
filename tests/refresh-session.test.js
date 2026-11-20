@@ -24,7 +24,12 @@ function createPage() {
   const clock = { textContent: "" };
   const notice = { textContent: "" };
   const board = { replaceChildren() {} };
-  const elements = { refresh: button, clock, notice, board };
+  const elements = {
+    refresh: button, clock, notice, board,
+    "auto-label": { textContent: "" },
+    "auto-state": { classList: { add() {}, remove() {} } },
+    "last-updated": { textContent: "" }
+  };
   const document = {
     hidden: false,
     getElementById(id) { return elements[id]; },
