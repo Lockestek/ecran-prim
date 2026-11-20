@@ -5,6 +5,15 @@ import { inspectStopMonitoring } from "../../shared/test-ref.js";
 
 const PRIM = "https://prim.iledefrance-mobilites.fr/marketplace";
 const allowed = new Set(GROUPS.map(g => g.id));
+
+// Valeurs des variables Cloudflare (chaînes) : validation stricte et repli sûr.
+function configuredInteger(value, fallback, minimum, maximum) {
+  const raw = typeof value === "string" ? value.trim() : String(value ?? "");
+  if (!/^[0-9]+$/.test(raw)) return fallback;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed >= minimum && parsed <= maximum
+    ? parsed : fallback;
+}
 const json = (payload, status = 200, ttl = 0) => new Response(JSON.stringify(payload), {
   status,
   headers: {
@@ -46,7 +55,12 @@ export default {
     }
     try {
       if (url.pathname === "/api/config") {
-        return json({ groups: GROUPS, refreshSeconds: 180, keyConfigured: !!env.PRIM_API_KEY });
+        return json({
+          groups: GROUPS,
+          refreshSeconds: configuredInteger(env.AUTO_REFRESH_INTERVAL_SECONDS, 180, 60, 3600),
+          autoRefreshActiveMinutes: configuredInteger(env.AUTO_REFRESH_ACTIVE_MINUTES, 15, 1, 1440),
+          keyConfigured: !!env.PRIM_API_KEY
+        });
       }
       // Diagnostic volontairement limité à une référence publique documentée par IDFM.
       // La clé secrète ne sort jamais du Worker. Résultat mutualisé 5 minutes.

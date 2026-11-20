@@ -1,6 +1,8 @@
 name = "ecran-prim"
 main = "worker/src/index.js"
 compatibility_date = "2026-11-19"
+# Préserver les variables du dashboard Cloudflare lors de wrangler deploy.
+keep_vars = true
 
 [assets]
 directory = "./public"
