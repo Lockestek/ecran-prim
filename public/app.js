@@ -104,10 +104,8 @@ function renderGroup(group, parent) {
     card.append(section);
   }
 
-  const status = el("p", "status", "Chargement…");
-  card.append(status);
   parent.append(card);
-  state.set(group.id, { group, status, directions, fetchedAt: null, passages: [], error: null });
+  state.set(group.id, { group, directions, fetchedAt: null, passages: [], error: null });
 }
 
 function renderPassages(groupId) {
@@ -141,12 +139,6 @@ function renderPassages(groupId) {
       time.classList.remove("time-unavailable");
     }
   }
-  item.status.textContent = error
-    ? "Erreur : " + error
-    : !refsFor(group).length ? "En attente d’un identifiant PRIM validé"
-    : "Mis à jour : " + (item.fetchedAt ? formatter.format(new Date(item.fetchedAt)) : "—") +
-      (group.refStatus === "candidate" ? " · Quai à confirmer" : "") +
-      (autoRefreshPaused ? " · Actualisation automatique suspendue" : " · Actualisation toutes les 3 min (onglet actif)");
 }
 
 async function refreshGroup(id, requestCache) {
