@@ -7,10 +7,12 @@
 | Groupe | Ligne / `LineRef` | Arrêt et sens recherché | Référence configurée | Statut |
 | --- | --- | --- | --- | --- |
 | `175-soljenitsyne` | 175 / `STIF:Line::C01196:` | Soljenitsyne → Les Bruyères | `IDFM:71427` | Configurée ; quai physique et sens à confirmer |
-| `175-courbevoie-europe` | 175 / `STIF:Line::C01196:` | Courbevoie – Europe → Porte de Saint-Cloud | `IDFM:36863` | Configurée ; destination SIRI et quai à confirmer |
+| `175-courbevoie-europe` | 175 / `STIF:Line::C01196:` | Europe → Porte de Saint-Cloud | `IDFM:36863` | Configurée ; destination SIRI et quai à confirmer |
 | `178-europe` | 178 / `STIF:Line::C01199:` | Europe → La Défense | `IDFM:72120` | Configurée ; nature quai/zone et sens à confirmer |
 | `163-plaisance-clichy` | 163 / `STIF:Line::C01185:` | Plaisance → Porte de Clichy | `IDFM:483464` | **Ligne + destination confirmées dans SIRI** ; emplacement physique à vérifier |
 | `163-plaisance-nanterre` | 163 / `STIF:Line::C01185:` | Plaisance → Nanterre – Préfecture RER | `IDFM:26967` | **Ligne + destination confirmées dans SIRI** ; emplacement physique à vérifier |
+
+**Nom d'arrêt :** `IDFM:36863` concerne l'arrêt **Europe** pour la ligne **175**. `175-courbevoie-europe` est seulement l'identifiant technique conservé dans le code ; le libellé d'affichage de `shared/services.js` reste à harmoniser séparément.
 
 ### Correspondances opérationnelles validées : 163 Plaisance
 
@@ -108,7 +110,7 @@ Requêtes correspondant aux **cinq configurations actuellement utilisées** :
 175 · Soljenitsyne → Les Bruyères
 https://prim.14ffffff.com/api/libre?line=175&ref=IDFM:71427
 
-175 · Courbevoie – Europe → Porte de Saint-Cloud
+175 · Europe → Porte de Saint-Cloud
 https://prim.14ffffff.com/api/libre?line=175&ref=IDFM:36863
 
 178 · Europe → La Défense

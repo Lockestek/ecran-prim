@@ -88,10 +88,12 @@ La découverte `/api/discover` est réservée aux groupes déclarés dans `share
 | Groupe | Ligne | Arrêt / direction | `ref` |
 | --- | --- | --- | --- |
 | `175-soljenitsyne` | 175 | Soljenitsyne → Les Bruyères | `IDFM:71427` |
-| `175-courbevoie-europe` | 175 | Courbevoie – Europe → Porte de Saint-Cloud | `IDFM:36863` |
+| `175-courbevoie-europe` | 175 | Europe → Porte de Saint-Cloud | `IDFM:36863` |
 | `178-europe` | 178 | Europe → La Défense | `IDFM:72120` |
 | `163-plaisance-clichy` | 163 | Plaisance → Porte de Clichy | `IDFM:483464` |
 | `163-plaisance-nanterre` | 163 | Plaisance → Nanterre – Préfecture RER | `IDFM:26967` |
+
+**Nommage :** pour `IDFM:36863` (ligne 175), le nom d'arrêt à retenir est **Europe**, et non « Courbevoie – Europe ». L'identifiant technique du groupe reste `175-courbevoie-europe`. Le libellé `stop` de `shared/services.js` est encore « Courbevoie – Europe » : le présent correctif documentaire ne change pas le texte effectivement affiché par l'application.
 
 Les deux correspondances de la **163 Plaisance** sont confirmées au niveau **ligne + destination SIRI**. Pour les trois autres groupes, l'attribution quai/sens et la nature physique de la référence restent à vérifier. Les détails et la méthode de validation se trouvent dans [STOP_MAPPING.md](STOP_MAPPING.md).
 
