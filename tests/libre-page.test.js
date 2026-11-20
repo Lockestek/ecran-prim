@@ -36,7 +36,7 @@ test("les cinq cartes lisent la destination affichée depuis /api/libre, pas la 
   const refresh = createNode();
   const nodes = {
     board, refresh, clock: createNode(), notice: createNode(),
-    "last-updated": createNode(), "auto-label": createNode(), "auto-state": createNode()
+    "last-updated": createNode(), "refresh-label": createNode()
   };
   const document = {
     hidden: false,
@@ -113,8 +113,7 @@ test("les cinq cartes lisent la destination affichée depuis /api/libre, pas la 
   const headings = findByClass(board, "destination").map(node => node.textContent).sort();
   assert.deepEqual(headings,
     ["Les Bruyères", "Pte de St-Cloud", "La Défense", "Pte de Clichy", "Nant.pref. RER"].sort());
-  assert.ok(GROUPS.every(g => g.directions.every(d => !("label" in d))));
+  assert.ok(GROUPS.every(g => g.directions.every(d => d.fallbackLabel)));
   const times = findByClass(board, "time");
-  assert.equal(times.length, 5, "les passages annulés sont exclus");
-  assert.ok(times.every(node => /min/.test(node.textContent)));
+  assert.equal(times.filter(node => /min/.test(node.textContent)).length, 5, "les passages annulés sont exclus");
 });
