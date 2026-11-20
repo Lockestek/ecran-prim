@@ -96,6 +96,9 @@ test("les cinq cartes lisent la destination affichée depuis /api/libre, pas la 
   for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve));
 
   assert.equal(board.children.length, 3, "trois sections par arrêt");
+  assert.ok(board.children.every(node => node.tag === "details" && node.open === true), "arrêts ouverts par défaut et repliables");
+  assert.equal(findByClass(board, "stop-group-toggle").length, 3, "un bouton natif par arrêt");
+  assert.equal(findByClass(board, "stop-group-chevron").length, 3, "chevrons indiquant l’action");
   assert.equal(findByClass(board, "route-card").length, 5);
   assert.equal(routes.filter(r => r.startsWith("/api/libre?")).length, 5);
   assert.equal(routes.filter(r => r.startsWith("/api/passages?")).length, 0);
