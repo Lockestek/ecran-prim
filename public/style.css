@@ -18,7 +18,16 @@ button:disabled { opacity: .65; cursor: wait; }
 @media (prefers-reduced-motion: reduce) { #refresh { transition: none; } }
 .board { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; align-items: start; }
 .stop-group { min-width: 0; }
-.stop-group-title { font-size: 1.15rem; margin: 0 0 12px; }
+.stop-group-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 4px; margin: 0 0 8px; cursor: pointer; list-style: none; border-radius: 8px; }
+.stop-group-toggle::-webkit-details-marker { display: none; }
+.stop-group-toggle::marker { content: ""; }
+.stop-group-toggle:hover { background: rgba(255,255,255,.055); }
+.stop-group-toggle:focus-visible { outline: 2px solid #a4caff; outline-offset: 2px; }
+.stop-group-title { font-size: 1.15rem; margin: 0; }
+.stop-group-chevron { width: 9px; height: 9px; flex: 0 0 auto; border-right: 2px solid #a4b8d0; border-bottom: 2px solid #a4b8d0; transform: rotate(225deg); transition: transform .18s ease; margin: 5px 8px 0 0; }
+.stop-group:not([open]) .stop-group-chevron { transform: rotate(45deg); margin-top: -4px; }
+.stop-group:not([open]) .stop-group-toggle { margin-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { .stop-group-chevron { transition: none; } }
 .stop-group-content { display: grid; gap: 10px; }
 .route-card { background: #f8fbff; color: #17283d; border-radius: 13px; min-width: 0; overflow: hidden; }
 .route-top { display: flex; align-items: center; gap: 11px; padding: 14px 13px 8px; }
