@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { GROUPS } from "../shared/services.js";
+import { passagesFromLibre, nextPassages } from "../public/libre-passages.js";
 
 function createNode(tag = "div") {
   return {
@@ -72,7 +73,9 @@ test("les cinq cartes lisent la destination affichée depuis /api/libre, pas la 
   const fetch = async path => {
     routes.push(path);
     if (path === "/api/config") {
-      return { ok: true, json: async () => ({ groups: GROUPS, keyConfigured: true }) };
+      return { ok: true, json: async () => ({
+        groups: GROUPS, keyConfigured: true, refreshSeconds: 180, autoRefreshActiveMinutes: 15
+      }) };
     }
     const u = new URL(path, "https://test.invalid");
     assert.equal(u.pathname, "/api/libre");
@@ -84,8 +87,9 @@ test("les cinq cartes lisent la destination affichée depuis /api/libre, pas la 
     }) };
   };
   const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-  runInNewContext(source, {
+  runInNewContext(source.slice(source.indexOf("\n") + 1), {
     document, fetch, Date, Intl, Map, Set, Promise, URL,
+    passagesFromLibre, nextPassages,
     setInterval() { return 1; }, setTimeout() { return 2; },
     clearInterval() {}, clearTimeout() {}
   });
