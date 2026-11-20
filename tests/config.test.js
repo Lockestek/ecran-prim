@@ -11,31 +11,34 @@ async function config(env = {}) {
   return response.json();
 }
 
-test("/api/config expose les deux variables runtime sans exposer la clé PRIM", async () => {
+test("/api/config expose les trois variables runtime sans exposer la clé PRIM", async () => {
   const result = await config({
     AUTO_REFRESH_INTERVAL_SECONDS: "120",
     AUTO_REFRESH_ACTIVE_MINUTES: "4",
+    LIBRE_CACHE_TTL_SECONDS: "240",
     PRIM_API_KEY: "secret-test"
   });
   assert.equal(result.refreshSeconds, 120);
   assert.equal(result.autoRefreshActiveMinutes, 4);
+  assert.equal(result.libreCacheSeconds, 240);
   assert.equal(result.keyConfigured, true);
   assert.ok(Array.isArray(result.groups));
   assert.doesNotMatch(JSON.stringify(result), /secret-test/);
 });
 
-test("absence ou invalidité des variables : repli sur 180 secondes et 15 minutes", async () => {
+test("absence ou invalidité des variables : repli sur 180 s, 15 min et 120 s", async () => {
   const invalid = [
     {},
-    { AUTO_REFRESH_INTERVAL_SECONDS: "0", AUTO_REFRESH_ACTIVE_MINUTES: "-1" },
-    { AUTO_REFRESH_INTERVAL_SECONDS: "59", AUTO_REFRESH_ACTIVE_MINUTES: "1441" },
-    { AUTO_REFRESH_INTERVAL_SECONDS: "3601", AUTO_REFRESH_ACTIVE_MINUTES: "1.5" },
-    { AUTO_REFRESH_INTERVAL_SECONDS: "invalid", AUTO_REFRESH_ACTIVE_MINUTES: "NaN" }
+    { AUTO_REFRESH_INTERVAL_SECONDS: "0", AUTO_REFRESH_ACTIVE_MINUTES: "-1", LIBRE_CACHE_TTL_SECONDS: "-1" },
+    { AUTO_REFRESH_INTERVAL_SECONDS: "59", AUTO_REFRESH_ACTIVE_MINUTES: "1441", LIBRE_CACHE_TTL_SECONDS: "3601" },
+    { AUTO_REFRESH_INTERVAL_SECONDS: "3601", AUTO_REFRESH_ACTIVE_MINUTES: "1.5", LIBRE_CACHE_TTL_SECONDS: "1.5" },
+    { AUTO_REFRESH_INTERVAL_SECONDS: "invalid", AUTO_REFRESH_ACTIVE_MINUTES: "NaN", LIBRE_CACHE_TTL_SECONDS: "NaN" }
   ];
   for (const env of invalid) {
     const result = await config(env);
     assert.equal(result.refreshSeconds, 180);
     assert.equal(result.autoRefreshActiveMinutes, 15);
+    assert.equal(result.libreCacheSeconds, 120);
   }
 });
 
@@ -46,4 +49,9 @@ test("bornes acceptées : 60..3600 secondes, 1..1440 minutes", async () => {
   assert.equal(low.autoRefreshActiveMinutes, 1);
   assert.equal(high.refreshSeconds, 3600);
   assert.equal(high.autoRefreshActiveMinutes, 1440);
+});
+
+test("cache libre : 0 désactive, 3600 est accepté", async () => {
+  assert.equal((await config({ LIBRE_CACHE_TTL_SECONDS: "0" })).libreCacheSeconds, 0);
+  assert.equal((await config({ LIBRE_CACHE_TTL_SECONDS: "3600" })).libreCacheSeconds, 3600);
 });
