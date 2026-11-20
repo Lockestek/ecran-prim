@@ -1,3 +1,5 @@
+import { passagesFromLibre, nextPassages } from "./libre-passages.js";
+
 const board = document.getElementById("board");
 const notice = document.getElementById("notice");
 const clock = document.getElementById("clock");
@@ -36,48 +38,6 @@ async function getJSON(path) {
 
 // La route /api/libre renvoie toutes les directions de la ligne à un quai.
 // La carte affiche uniquement les passages correspondant à sa destination.
-function normalizeDestination(text) {
-  return String(text || "").normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ").trim();
-}
-function passagesFromLibre(result, group) {
-  if (result.line !== group.line || !Array.isArray(result.passages)) {
-    throw new Error("FORMAT_LIBRE_INVALIDE");
-  }
-  const arrivals = [];
-  for (const visit of result.passages) {
-    const status = String(visit.departureStatus || "").toLowerCase();
-    if (status === "cancelled" || status === "canceled") continue;
-    // PRIM peut abréger destinationDisplay ("Pte de Clichy") alors que
-    // destinationName contient le nom complet ("Porte de Clichy").
-    // Comparer toutes les variantes pour ne pas écarter un passage valide.
-    // Le titre visible vient de PRIM : privilégier le libellé d'affichage
-    // officiel, y compris lorsqu'il est abrégé ("Pte de St-Cloud").
-    const destination = [
-      visit.destinationDisplay, visit.destinationName,
-      visit.directionName, visit.destination
-    ].find(value => typeof value === "string" && value.trim())?.trim() || "";
-    const names = [
-      visit.destinationDisplay, visit.destinationName,
-      visit.directionName, visit.destination
-    ].map(normalizeDestination).filter(Boolean);
-    const direction = group.directions.find(d =>
-      d.matches.some(word => names.some(name =>
-        name.includes(normalizeDestination(word)))));
-    if (!direction) continue;
-    const rawTime = visit.expectedDepartureTime || visit.expectedArrivalTime ||
-      visit.aimedDepartureTime;
-    const atMs = Date.parse(rawTime || "");
-    if (!Number.isFinite(atMs) || atMs < Date.now() - 90000) continue;
-    arrivals.push({
-      directionId: direction.id, destination, at: new Date(atMs).toISOString(),
-      source: "PRIM"
-    });
-  }
-  return arrivals;
-}
-
 // Vue par arrêt : Courbevoie – Europe et Europe partagent un même lieu.
 // Les requêtes /api/libre restent indépendantes pour chaque ligne et quai.
 function sectionName(group) {
@@ -118,35 +78,32 @@ function renderBoard(configGroups) {
 }
 function renderGroup(group, parent) {
   const card = el("article", "route-card");
-  const top = el("div", "route-top");
-  const lineBadge = el("span", "line", group.line);
-  lineBadge.dataset.line = group.line;
-  top.append(lineBadge);
-  const desc = el("div", "route-heading");
-  // Les titres des directions seront complétés à partir des passages PRIM.
   const directions = new Map();
+
   for (const direction of group.directions) {
     const section = el("section", "direction");
-    const heading = el("h3", "destination", "Destination indisponible");
-    const origin = el("span", "origin", group.stop);
-    const text = el("div", "destination-text");
-    text.append(heading, origin);
-    if (directions.size === 0) {
-      desc.append(text);
-    } else {
-      section.append(text);
+    const top = el("div", "route-top");
+    const lineBadge = el("span", "line", group.line);
+    lineBadge.dataset.line = group.line;
+    const heading = el("h3", "destination", "Direction indisponible");
+    top.append(lineBadge, heading);
+    section.append(top);
+
+    // Deux lignes : chaque passage affiche SA destination PRIM et son temps.
+    const rows = el("div", "passage-list");
+    for (let index = 0; index < 2; index++) {
+      const row = el("div", "passage-row");
+      row.append(
+        el("span", "passage-destination", "—"),
+        el("span", "time", "—")
+      );
+      rows.append(row);
     }
-    const row = el("div", "passage-row");
-    row.append(el("span", "passage-label", "Prochains passages"));
-    const times = el("div", "times");
-    times.append(el("span", "empty", "Chargement…"));
-    row.append(times);
-    section.append(row);
+    section.append(rows);
+    directions.set(direction.id, { heading, rows });
     card.append(section);
-    directions.set(direction.id, { heading, times });
   }
-  top.append(desc);
-  card.prepend(top);
+
   const status = el("p", "status", "Chargement…");
   card.append(status);
   parent.append(card);
@@ -157,21 +114,31 @@ function renderPassages(groupId) {
   const item = state.get(groupId);
   const { passages, group, directions, error } = item;
   for (const direction of group.directions) {
-    const { heading, times: target } = directions.get(direction.id);
-    target.replaceChildren();
-    const selected = passages.filter(p => p.directionId === direction.id)
-      .sort((a, b) => a.at.localeCompare(b.at)).slice(0, 3);
-    heading.textContent = selected[0]?.destination || "Destination indisponible";
-    if (!selected.length) {
-      target.append(el("span", "empty", error || (refsFor(group).length ? "Aucun prochain passage disponible" : "Identifiant PRIM non validé")));
-      continue;
-    }
-    for (const passage of selected) {
+    const { heading, rows } = directions.get(direction.id);
+    const selected = nextPassages(passages, direction.id);
+    // La direction est toujours issue du premier passage PRIM disponible.
+    heading.textContent = selected[0]?.directionName || "Direction indisponible";
+    const rowNodes = [...rows.children];
+    for (let index = 0; index < rowNodes.length; index++) {
+      const row = rowNodes[index];
+      const name = row.querySelector(".passage-destination");
+      const time = row.querySelector(".time");
+      const passage = selected[index];
+      if (!passage) {
+        name.textContent = index === 0
+          ? (error || (refsFor(group).length ? "Aucun prochain passage disponible" : "Identifiant PRIM non validé"))
+          : "Aucun autre passage";
+        time.textContent = "—";
+        time.classList.add("time-unavailable");
+        time.removeAttribute("title");
+        continue;
+      }
       const at = new Date(passage.at);
       const mins = Math.max(0, Math.ceil((at.getTime() - Date.now()) / 60000));
-      const cell = el("div", "time", mins === 0 ? "À quai" : mins + " min");
-      cell.append(el("small", "", formatter.format(at)));
-      target.append(cell);
+      name.textContent = passage.destinationName || "Destination indisponible";
+      time.textContent = mins === 0 ? "À quai" : mins + " min";
+      time.title = "Passage estimé à " + formatter.format(at);
+      time.classList.remove("time-unavailable");
     }
   }
   item.status.textContent = error
@@ -181,6 +148,7 @@ function renderPassages(groupId) {
       (group.refStatus === "candidate" ? " · Quai à confirmer" : "") +
       (autoRefreshPaused ? " · Actualisation automatique suspendue" : " · Actualisation toutes les 3 min (onglet actif)");
 }
+
 async function refreshGroup(id, requestCache) {
   const item = state.get(id);
   if (!item) return;
@@ -207,7 +175,7 @@ async function refreshGroup(id, requestCache) {
   const merged = new Map();
   for (const result of good) {
     for (const p of passagesFromLibre(result, item.group)) {
-      merged.set(p.directionId + "|" + p.at + "|" + p.destination, p);
+      merged.set(p.directionId + "|" + p.at + "|" + p.directionName + "|" + p.destinationName, p);
     }
   }
   item.passages = [...merged.values()];
