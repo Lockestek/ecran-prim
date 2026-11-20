@@ -24,7 +24,7 @@ Navigateur
            ▼
     Cloudflare Worker
       ├─ normalise MonitoringRef
-      ├─ vérifie caches.default (120 s)
+      ├─ vérifie caches.default (TTL configurable pour /api/libre, 120 s par défaut)
       ├─ GET PRIM stop-monitoring avec secret PRIM_API_KEY
       └─ filtre la ligne, restitue les observations SIRI
            │
@@ -56,10 +56,11 @@ Le navigateur filtre ensuite les sens en comparant `destinationDisplay`, `destin
 | `compatibility_date` | `2026-11-19` |
 | Clé PRIM | `PRIM_API_KEY`, secret Cloudflare côté serveur |
 | Durées | `AUTO_REFRESH_INTERVAL_SECONDS`, `AUTO_REFRESH_ACTIVE_MINUTES` (variables runtime texte) |
+| Cache `/api/libre` | `LIBRE_CACHE_TTL_SECONDS` (0–3600 s, défaut 120 s ; 0 désactive le cache) |
 | Conservation variables dashboard | `keep_vars = true` dans `wrangler.toml` |
 | Publication | `npm run deploy` (`wrangler deploy`) |
 
-**Configuration opérationnelle :** définir les deux variables d'actualisation en texte dans le dashboard du Worker. Ne pas les dupliquer dans `[vars]` de `wrangler.toml` ; `keep_vars = true` les préserve lors de `wrangler deploy`. La page déjà ouverte ne tient compte d'un changement qu'après rechargement.
+**Configuration opérationnelle :** définir les trois variables d'actualisation et de cache en texte dans le dashboard du Worker. Ne pas les dupliquer dans `[vars]` de `wrangler.toml` ; `keep_vars = true` les préserve lors de `wrangler deploy`. La page déjà ouverte ne tient compte d'un changement qu'après rechargement.
 
 **Vérification opérationnelle :** confirmer dans Cloudflare que le domaine personnalisé pointe sur ce Worker, que `PRIM_API_KEY` est lié à la version active et que le code déployé correspond à `main`. Un commit GitHub seul ne confirme pas le déploiement.
 
@@ -67,8 +68,8 @@ Le navigateur filtre ensuite les sens en comparant `destinationDisplay`, `destin
 
 | Endpoint | Paramètres | Réponse / utilisation | Cache Worker |
 | --- | --- | --- | --- |
-| `/api/config` | aucun | `groups`, `refreshSeconds`, `autoRefreshActiveMinutes`, `keyConfigured` | aucun |
-| `/api/libre` | `line`, `ref` | Toutes les observations de la ligne pour le quai ; source de la page principale | 120 s |
+| `/api/config` | aucun | `groups`, `refreshSeconds`, `autoRefreshActiveMinutes`, `libreCacheSeconds`, `keyConfigured` | aucun |
+| `/api/libre` | `line`, `ref` | Toutes les observations de la ligne pour le quai ; source de la page principale | `LIBRE_CACHE_TTL_SECONDS` (défaut 120 s) |
 | `/api/passages` | `group`, `ref` | Passages filtrés par groupe et destination côté Worker | 120 s |
 | `/api/discover` | `group` | Candidats IDFM issus de `arrets-lignes` et `arrets` ; sens à vérifier | 6 h |
 | `/api/diagnostics` | aucun | Statut de la connexion PRIM, validité SIRI et latence (référence sonde `STIF:StopPoint:Q:463158:`) | 5 min |
@@ -81,7 +82,7 @@ https://prim.14ffffff.com/api/discover?group=163-plaisance-clichy
 https://prim.14ffffff.com/api/diagnostics
 ```
 
-`/api/libre` normalise la ligne (alphanumérique, 1 à 8 caractères) et la référence, puis met en cache la paire canonique `line/ref`. Sa réponse contient notamment `ref`, `fetchedAt`, `line`, `expectedLineRef`, `totalVisits`, `matchedVisits`, `observedLines`, `destinations`, `passages` (au plus 30) et `truncated`. Le filtrage de la **direction** reste assuré par le navigateur.
+`/api/libre` normalise la ligne (alphanumérique, 1 à 8 caractères) et la référence, puis met en cache la paire canonique `line/ref`. Sa réponse contient notamment `ref`, `fetchedAt`, `line`, `expectedLineRef`, `totalVisits`, `matchedVisits`, `observedLines`, `destinations`, `passages` (au plus 30) et `truncated`. Le filtrage de la **direction** reste assuré par le navigateur. La clé interne du cache `/api/libre` inclut `_cache_ttl`, pour isoler les anciennes entrées lorsque la durée change. Ce paramètre n'est pas transmis à PRIM.
 
 La normalisation accepte une référence `STIF:StopPoint:Q:<id>:`, `STIF:StopArea:SP:<id>:`, `IDFM:<id>`, `stop_point:IDFM:<id>` ou un identifiant numérique. Les formes `IDFM:<id>` sont converties en références de **quai candidates**, sans prouver qu'il s'agit d'un `arrid` physique.
 
@@ -106,7 +107,8 @@ Les deux correspondances de la **163 Plaisance** sont confirmées au niveau **li
 - Un appel `/api/config` et un premier chargement des passages ont lieu à l'ouverture.
 - L'actualisation automatique a lieu toutes les **`AUTO_REFRESH_INTERVAL_SECONDS`** (180 s par défaut, 60–3600 s) tant que l'onglet est visible.
 - Elle s'arrête après **`AUTO_REFRESH_ACTIVE_MINUTES` minutes réelles** (15 min par défaut, 1–1440 min), même si l'onglet était masqué ; le bouton devient jaune (« Reprendre l'actualisation »).
-- Les deux paramètres sont lus dans `env` à l'exécution du Worker, validés et transmis par `/api/config` sans cache. La page initialise les minuteries après réception de la configuration.
+- Les trois paramètres sont lus dans `env` à l'exécution du Worker, validés et transmis par `/api/config` sans cache. La page initialise les minuteries après réception de la configuration.
+- Le cache de `/api/libre` est piloté par `LIBRE_CACHE_TTL_SECONDS` (120 s par défaut ; 0–3600 s). La valeur contrôle aussi bien `caches.default` que l'en-tête HTTP `Cache-Control`. Avec 0, le Worker ne lit ni n'écrit le cache. Les TTL des autres endpoints restent inchangés.
 - Un clic sur le bouton jaune recharge les données et démarre une nouvelle période configurée. Un clic sur « Actualiser » durant la période active ne la prolonge pas.
 - Le retour à un onglet visible pendant la période active déclenche un rafraîchissement ; l'horloge et les comptes à rebours sont recalculés toutes les **15 s**, fuseau `Europe/Paris`.
 - `fetch(..., { cache: "no-store" })` côté navigateur n'invalide pas `caches.default` côté Worker. Le champ `fetchedAt` indique quand PRIM a réellement été interrogée ; les réponses réussies sont stockées jusqu'à leur TTL.
