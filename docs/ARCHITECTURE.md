@@ -55,7 +55,11 @@ Le navigateur filtre ensuite les sens en comparant `destinationDisplay`, `destin
 | Ordre de routage | `run_worker_first = ["/api/*"]` |
 | `compatibility_date` | `2026-11-19` |
 | Clé PRIM | `PRIM_API_KEY`, secret Cloudflare côté serveur |
+| Durées | `AUTO_REFRESH_INTERVAL_SECONDS`, `AUTO_REFRESH_ACTIVE_MINUTES` (variables runtime texte) |
+| Conservation variables dashboard | `keep_vars = true` dans `wrangler.toml` |
 | Publication | `npm run deploy` (`wrangler deploy`) |
+
+**Configuration opérationnelle :** définir les deux variables d'actualisation en texte dans le dashboard du Worker. Ne pas les dupliquer dans `[vars]` de `wrangler.toml` ; `keep_vars = true` les préserve lors de `wrangler deploy`. La page déjà ouverte ne tient compte d'un changement qu'après rechargement.
 
 **Vérification opérationnelle :** confirmer dans Cloudflare que le domaine personnalisé pointe sur ce Worker, que `PRIM_API_KEY` est lié à la version active et que le code déployé correspond à `main`. Un commit GitHub seul ne confirme pas le déploiement.
 
@@ -63,7 +67,7 @@ Le navigateur filtre ensuite les sens en comparant `destinationDisplay`, `destin
 
 | Endpoint | Paramètres | Réponse / utilisation | Cache Worker |
 | --- | --- | --- | --- |
-| `/api/config` | aucun | `groups`, `refreshSeconds: 180`, `keyConfigured` | aucun |
+| `/api/config` | aucun | `groups`, `refreshSeconds`, `autoRefreshActiveMinutes`, `keyConfigured` | aucun |
 | `/api/libre` | `line`, `ref` | Toutes les observations de la ligne pour le quai ; source de la page principale | 120 s |
 | `/api/passages` | `group`, `ref` | Passages filtrés par groupe et destination côté Worker | 120 s |
 | `/api/discover` | `group` | Candidats IDFM issus de `arrets-lignes` et `arrets` ; sens à vérifier | 6 h |
@@ -100,9 +104,10 @@ Les deux correspondances de la **163 Plaisance** sont confirmées au niveau **li
 ## 5. Actualisation et cache
 
 - Un appel `/api/config` et un premier chargement des passages ont lieu à l'ouverture.
-- L'actualisation automatique a lieu **toutes les 180 s** tant que l'onglet est visible.
-- Elle s'arrête après **15 minutes réelles**, même si l'onglet était masqué ; le bouton devient jaune (« Reprendre l'actualisation »).
-- Un clic sur le bouton jaune recharge les données et démarre une nouvelle période de 15 minutes. Le bouton « Actualiser » durant une période active ne prolonge pas sa durée.
+- L'actualisation automatique a lieu toutes les **`AUTO_REFRESH_INTERVAL_SECONDS`** (180 s par défaut, 60–3600 s) tant que l'onglet est visible.
+- Elle s'arrête après **`AUTO_REFRESH_ACTIVE_MINUTES` minutes réelles** (15 min par défaut, 1–1440 min), même si l'onglet était masqué ; le bouton devient jaune (« Reprendre l'actualisation »).
+- Les deux paramètres sont lus dans `env` à l'exécution du Worker, validés et transmis par `/api/config` sans cache. La page initialise les minuteries après réception de la configuration.
+- Un clic sur le bouton jaune recharge les données et démarre une nouvelle période configurée. Un clic sur « Actualiser » durant la période active ne la prolonge pas.
 - Le retour à un onglet visible pendant la période active déclenche un rafraîchissement ; l'horloge et les comptes à rebours sont recalculés toutes les **15 s**, fuseau `Europe/Paris`.
 - `fetch(..., { cache: "no-store" })` côté navigateur n'invalide pas `caches.default` côté Worker. Le champ `fetchedAt` indique quand PRIM a réellement été interrogée ; les réponses réussies sont stockées jusqu'à leur TTL.
 - Timeout réseau vers PRIM : **12 s**. Les erreurs amont sont répercutées avec un code d'erreur HTTP/JSON, notamment 429 si quota atteint.
