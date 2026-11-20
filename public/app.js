@@ -73,9 +73,16 @@ function renderBoard(configGroups) {
   });
   for (const name of names) {
     const entries = sections.get(name);
-    const wrapper = el("section", "stop-group");
+    // Accordéon natif : chaque arrêt peut être replié sans affecter les requêtes.
+    const wrapper = el("details", "stop-group");
+    wrapper.open = true;
+    const toggle = el("summary", "stop-group-toggle");
+    toggle.setAttribute("aria-label", "Afficher ou masquer les horaires de " + name);
     const heading = el("h2", "stop-group-title", name);
-    wrapper.append(heading);
+    const chevron = el("span", "stop-group-chevron");
+    chevron.setAttribute("aria-hidden", "true");
+    toggle.append(heading, chevron);
+    wrapper.append(toggle);
     const content = el("div", "stop-group-content");
     for (const group of entries) renderGroup(group, content);
     wrapper.append(content);
