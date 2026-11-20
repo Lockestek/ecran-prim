@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { passagesFromLibre, nextPassages } from "../public/libre-passages.js";
 
 // Test d'intégration de la politique de rafraîchissement sur app.js,
 // avec une horloge et des minuteries simulées, sans appels réseau.
-function createPage() {
+async function createPage(config = {}) {
   let timestamp = 1_800_000_000_000;
   let nextId = 1;
   const scheduled = new Map();
@@ -51,12 +52,17 @@ function createPage() {
     static now() { return timestamp; }
   }
   const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-  runInNewContext(source, {
+  // Les imports ES modules sont simulés par injection dans la VM du navigateur.
+  runInNewContext(source.slice(source.indexOf("\n") + 1), {
     document, Date: MockDate, Intl, Map, Set, JSON, Promise,
+    passagesFromLibre, nextPassages,
     setInterval, clearInterval, setTimeout, clearTimeout,
-    // L'API de configuration retourne une liste vide : aucune construction DOM nécessaire.
-    fetch: async () => ({ ok: true, json: async () => ({ groups: [], keyConfigured: true }) })
+    fetch: async () => ({ ok: true, json: async () => ({
+      groups: [], keyConfigured: true, ...config
+    }) })
   });
+  // /api/config est asynchrone : laisser l'initialisation se terminer.
+  for (let i = 0; i < 8; i++) await Promise.resolve();
 
   async function advance(ms) {
     const end = timestamp + ms;
@@ -75,12 +81,14 @@ function createPage() {
     timestamp = end;
     await Promise.resolve();
   }
-  return {button, document, notice, advance, click: () => listeners["button:click"](),
+  return {button, document, notice, advance,
+    intervals: () => [...scheduled.values()].filter(task => task.interval).map(task => task.interval),
+    click: () => listeners["button:click"](),
     visibilityChange: () => listeners["document:visibilitychange"]()};
 }
 
 test("après 15 minutes, suspension, bouton jaune et aucune reprise par visibilité", async () => {
-  const page = createPage();
+  const page = await createPage();
   await page.advance(14 * 60_000);
   assert.equal(page.button.classList.contains("refresh-paused"), false);
   await page.advance(60_000);
@@ -97,7 +105,7 @@ test("après 15 minutes, suspension, bouton jaune et aucune reprise par visibili
 });
 
 test("un clic relance une fenêtre de 15 minutes, pas une simple visibilité", async () => {
-  const page = createPage();
+  const page = await createPage();
   await page.advance(15 * 60_000);
   assert.equal(page.button.classList.contains("refresh-paused"), true);
   page.click();
@@ -110,9 +118,36 @@ test("un clic relance une fenêtre de 15 minutes, pas une simple visibilité", a
 });
 
 test("un clic pendant la fenêtre active ne prolonge pas les 15 minutes initiales", async () => {
-  const page = createPage();
+  const page = await createPage();
   await page.advance(10 * 60_000);
   page.click();
   await page.advance(5 * 60_000);
   assert.equal(page.button.classList.contains("refresh-paused"), true);
+});
+
+test("durées Worker : rafraîchissement toutes les 60 s, suspension après 2 min", async () => {
+  const page = await createPage({ refreshSeconds: 60, autoRefreshActiveMinutes: 2 });
+  assert.ok(page.intervals().includes(60_000));
+  await page.advance(119_000);
+  assert.equal(page.button.classList.contains("refresh-paused"), false);
+  await page.advance(1_000);
+  assert.equal(page.button.classList.contains("refresh-paused"), true);
+  assert.match(page.notice.textContent, /après 2 minutes/);
+  assert.match(page.button.title, /pendant 2 minutes/);
+  page.click();
+  await page.advance(120_000);
+  assert.equal(page.button.classList.contains("refresh-paused"), true);
+});
+
+test("sans variables, conserver 180 secondes et 15 minutes", async () => {
+  const page = await createPage();
+  assert.ok(page.intervals().includes(180_000));
+  await page.advance(15 * 60_000);
+  assert.equal(page.button.classList.contains("refresh-paused"), true);
+});
+
+test("durée d'une minute utilise le libellé singulier", async () => {
+  const page = await createPage({ autoRefreshActiveMinutes: 1 });
+  await page.advance(60_000);
+  assert.match(page.notice.textContent, /après 1 minute\./);
 });

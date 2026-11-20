@@ -10,13 +10,20 @@ const autoState = document.getElementById("auto-state");
 const state = new Map();
 let groups = [];
 let polling = false;
-const AUTO_REFRESH_INTERVAL_MS = 3 * 60 * 1000;
-const AUTO_REFRESH_ACTIVE_MS = 15 * 60 * 1000;
+// La configuration est reçue du Worker via /api/config ; ces valeurs servent de repli.
+let autoRefreshIntervalSeconds = 180;
+let autoRefreshActiveMinutes = 15;
 let autoRefreshDeadline = 0;
 let autoRefreshPaused = false;
 let autoRefreshIntervalId = null;
 let autoRefreshTimeoutId = null;
-const PAUSED_MESSAGE = "Actualisation automatique suspendue après 15 minutes. Cliquez sur le bouton jaune pour la reprendre.";
+function activeDurationText() {
+  return autoRefreshActiveMinutes + (autoRefreshActiveMinutes === 1 ? " minute" : " minutes");
+}
+function pausedMessage() {
+  return "Actualisation automatique suspendue après " + activeDurationText() +
+    ". Cliquez sur le bouton jaune pour la reprendre.";
+}
 const formatter = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -186,25 +193,36 @@ async function refreshAll() {
     lastUpdated.textContent = fetchedTimes.length
       ? "Données PRIM : " + formatter.format(new Date(fetchedTimes.sort().at(-1)))
       : "Données PRIM indisponibles";
-    if (autoRefreshPaused) notice.textContent = PAUSED_MESSAGE;
+    if (autoRefreshPaused) notice.textContent = pausedMessage();
   } finally { refreshButton.disabled = false; polling = false; }
 }
 async function init() {
   clock.textContent = formatter.format(new Date());
   try {
     const config = await getJSON("/api/config");
+    if (Number.isInteger(config.refreshSeconds) &&
+        config.refreshSeconds >= 60 && config.refreshSeconds <= 3600) {
+      autoRefreshIntervalSeconds = config.refreshSeconds;
+    }
+    if (Number.isInteger(config.autoRefreshActiveMinutes) &&
+        config.autoRefreshActiveMinutes >= 1 && config.autoRefreshActiveMinutes <= 1440) {
+      autoRefreshActiveMinutes = config.autoRefreshActiveMinutes;
+    }
     groups = config.groups;
     board.replaceChildren();
     renderBoard(groups);
     notice.textContent = config.keyConfigured
       ? ""
       : "Clé PRIM absente : déployer le secret PRIM_API_KEY dans Cloudflare pour activer les horaires.";
+    // La session démarre après lecture des durées runtime, pas avant /api/config.
+    startAutomaticRefresh();
     await refreshAll();
   } catch (error) {
     notice.textContent = "API non disponible : " + error.message + ". Déployer le Worker avec les assets.";
+    if (!autoRefreshDeadline) startAutomaticRefresh();
   }
 }
-// Les rafraîchissements automatiques cessent après 15 minutes d'ouverture
+// Les rafraîchissements automatiques cessent après la durée configurée
 // (temps réel écoulé, y compris quand l'onglet est masqué).
 // Seul un clic explicite sur le bouton permet d'ouvrir une nouvelle fenêtre.
 function suspendAutomaticRefresh() {
@@ -218,8 +236,8 @@ function suspendAutomaticRefresh() {
   autoState.classList.add("is-paused");
   autoLabel.textContent = "En pause";
   refreshButton.textContent = "Reprendre l’actualisation";
-  refreshButton.title = "Relancer les horaires et leur actualisation automatique pendant 15 minutes";
-  notice.textContent = PAUSED_MESSAGE;
+  refreshButton.title = "Relancer les horaires et leur actualisation automatique pendant " + activeDurationText();
+  notice.textContent = pausedMessage();
   for (const id of state.keys()) renderPassages(id);
 }
 
@@ -243,16 +261,16 @@ function scheduleAutomaticSuspension() {
 
 function startAutomaticRefresh() {
   autoRefreshPaused = false;
-  autoRefreshDeadline = Date.now() + AUTO_REFRESH_ACTIVE_MS;
+  autoRefreshDeadline = Date.now() + autoRefreshActiveMinutes * 60 * 1000;
   refreshButton.classList.remove("refresh-paused");
   autoState.classList.remove("is-paused");
-  autoLabel.textContent = "Auto · 180 s";
+  autoLabel.textContent = "Auto · " + autoRefreshIntervalSeconds + " s";
   refreshButton.textContent = "Actualiser";
   refreshButton.removeAttribute("title");
   clearInterval(autoRefreshIntervalId);
   autoRefreshIntervalId = setInterval(() => {
     if (checkAutoRefreshDeadline() && !document.hidden) refreshAll();
-  }, AUTO_REFRESH_INTERVAL_MS);
+  }, autoRefreshIntervalSeconds * 1000);
   scheduleAutomaticSuspension();
   for (const id of state.keys()) renderPassages(id);
 }
@@ -271,5 +289,4 @@ setInterval(() => {
   clock.textContent = formatter.format(new Date());
   for (const id of state.keys()) renderPassages(id);
 }, 15000);
-startAutomaticRefresh();
 init();

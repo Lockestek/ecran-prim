@@ -108,3 +108,80 @@ test("route /api/libre : validation de line et ref", async () => {
   assert.equal((await b.json()).error, "LIGNE_INVALIDE");
   assert.equal(c.status, 405);
 });
+
+test("cache /api/libre : TTL runtime, isolation des politiques et désactivation", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousCaches = globalThis.caches;
+  const entries = new Map();
+  const keys = [];
+  let primCalls = 0;
+  globalThis.caches = { default: {
+    match: async request => {
+      keys.push(new URL(request.url));
+      return entries.get(request.url)?.clone() || null;
+    },
+    put: async (request, response) => { entries.set(request.url, response.clone()); }
+  } };
+  globalThis.fetch = async () => {
+    primCalls++;
+    return new Response(JSON.stringify(siri([])), { status: 200 });
+  };
+  const url = "https://example.test/api/libre?line=175&ref=IDFM:471433";
+  async function read(ttl) {
+    const pending = [];
+    const response = await worker.fetch(
+      new Request(url), { PRIM_API_KEY: "test", LIBRE_CACHE_TTL_SECONDS: ttl },
+      { waitUntil: promise => pending.push(promise) }
+    );
+    const body = await response.json();
+    await Promise.all(pending);
+    assert.equal(body.line, "175");
+    return response;
+  }
+  try {
+    assert.equal((await read("120")).headers.get("Cache-Control"), "public, max-age=120");
+    await read("120");
+    assert.equal(primCalls, 1, "TTL 120 : deuxième appel servi du cache");
+    assert.equal(keys[0].searchParams.get("_cache_ttl"), "120");
+
+    assert.equal((await read("240")).headers.get("Cache-Control"), "public, max-age=240");
+    await read("240");
+    assert.equal(primCalls, 2, "TTL modifié : cache distinct");
+    assert.equal(keys[2].searchParams.get("_cache_ttl"), "240");
+
+    assert.equal((await read("0")).headers.get("Cache-Control"), "no-store");
+    await read("0");
+    assert.equal(primCalls, 4, "TTL 0 : aucune lecture ni écriture du cache");
+    assert.equal(entries.size, 2);
+
+    assert.equal((await read("-1")).headers.get("Cache-Control"), "public, max-age=120");
+    assert.equal(primCalls, 4, "valeur incorrecte : repli sur le cache 120 s");
+    assert.ok(keys.every(key => key.searchParams.get("ref") === "STIF:StopPoint:Q:471433:"));
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = previousCaches;
+  }
+});
+
+test("le TTL de /api/libre ne modifie pas celui de /api/passages", async () => {
+  const previousFetch = globalThis.fetch;
+  const previousCaches = globalThis.caches;
+  globalThis.caches = { default: { match: async () => null, put: async () => {} } };
+  globalThis.fetch = async () => new Response(JSON.stringify(siri([])), { status: 200 });
+  try {
+    const pending = [];
+    const response = await worker.fetch(
+      new Request("https://example.test/api/passages?group=175-soljenitsyne&ref=IDFM:71427"),
+      { PRIM_API_KEY: "test", LIBRE_CACHE_TTL_SECONDS: "600" },
+      { waitUntil: promise => pending.push(promise) }
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Cache-Control"), "public, max-age=120");
+    await Promise.all(pending);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = previousCaches;
+  }
+});
