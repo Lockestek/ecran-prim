@@ -8,3 +8,5 @@ binding = "ASSETS"
 run_worker_first = ["/api/*"]
 
 # Ne pas mettre PRIM_API_KEY ici ni dans Git.
+
+[previews]
