@@ -24,7 +24,20 @@ Les directions Plaisance sont confirmées par les réponses PRIM du 19 novembre 
 
 L'ancienne route `/api/test-ref` est renommée en `/api/libre` ; elle n'est plus exposée après déploiement. La page principale utilise uniquement `/api/libre`, filtre les terminus dans le navigateur, ignore les courses annulées, et affiche jusqu'à trois passages par carte. Elle utilise deux références de quais distinctes pour les deux sens de Plaisance.
 
-La clé `PRIM_API_KEY` ne quitte jamais le Worker. Cache HTTP Worker de 120 s, rafraîchissement navigateur toutes les 180 s pendant 15 min au maximum ; le bouton jaune relance une nouvelle session. L'API libre est publique : ajouter authentification ou limitation de débit pour protéger le quota PRIM.
+La clé `PRIM_API_KEY` ne quitte jamais le Worker. Cache HTTP Worker de 120 s. Par défaut, le navigateur actualise toutes les 180 s pendant 15 min au maximum ; le bouton jaune relance une nouvelle session. Les deux durées sont pilotées par les variables runtime du Worker. L'API libre est publique : ajouter authentification ou limitation de débit pour protéger le quota PRIM.
+
+## Paramètres d'actualisation depuis Cloudflare
+
+Dans **Workers & Pages → ecran-prim → Settings → Variables and Secrets**, créer deux variables de type **texte** (non secrètes) :
+
+| Nom | Par défaut | Plage acceptée |
+| --- | --- | --- |
+| `AUTO_REFRESH_INTERVAL_SECONDS` | `180` secondes | 60–3600 secondes |
+| `AUTO_REFRESH_ACTIVE_MINUTES` | `15` minutes | 1–1440 minutes |
+
+Le Worker valide les valeurs, utilise les valeurs par défaut si elles sont absentes/invalides, puis les expose au navigateur via `GET /api/config` (champs `refreshSeconds`, `autoRefreshActiveMinutes`, `Cache-Control: no-store`). Le navigateur attend la configuration avant de démarrer l'actualisation. Le bouton jaune permet de reprendre une nouvelle fenêtre configurée. Une page déjà ouverte garde ses durées jusqu'à son rechargement.
+
+Les deux variables doivent rester dans le dashboard plutôt que dans `[vars]` du dépôt. L'option `keep_vars = true` dans `wrangler.toml` permet de préserver les variables du dashboard à chaque `wrangler deploy`. Les modifications de variables nécessitent l'activation de la configuration Cloudflare correspondante.
 
 ## Développement et déploiement
 
