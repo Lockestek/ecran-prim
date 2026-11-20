@@ -2,6 +2,7 @@ import { passagesFromLibre, nextPassages } from "./libre-passages.js";
 
 const board = document.getElementById("board");
 const notice = document.getElementById("notice");
+const clock = document.getElementById("clock");
 const refreshButton = document.getElementById("refresh");
 const refreshLabel = document.getElementById("refresh-label");
 const lastUpdated = document.getElementById("last-updated");
@@ -192,7 +193,8 @@ async function refreshAll() {
   }
 }
 async function init() {
-   try {
+  clock.textContent = formatter.format(new Date());
+  try {
     const config = await getJSON("/api/config");
     if (Number.isInteger(config.refreshSeconds) &&
         config.refreshSeconds >= 60 && config.refreshSeconds <= 3600) {
@@ -274,6 +276,7 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && checkAutoRefreshDeadline()) refreshAll();
 });
 setInterval(() => {
+  clock.textContent = formatter.format(new Date());
   for (const id of state.keys()) renderPassages(id);
 }, 15000);
 init();
