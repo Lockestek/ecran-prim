@@ -77,3 +77,33 @@ footer { color: #829ab9; font-size: .75rem; margin-top: 25px; }
 }
 @media (max-width: 360px) { .passage-row { align-items: flex-start; flex-direction: column; } .times { justify-content: flex-start; } .empty { text-align: left; } .stop-group-count { font-size: .67rem; } }
 @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
+
+/* Vue trois lignes : en-tête directionName, deux destinationName + délai. */
+.route-card .direction { padding: 0; }
+.route-card .direction + .direction { margin: 0; padding-top: 0; }
+.route-card .route-top { padding: 13px 12px 9px; align-items: center; }
+.route-card .destination { flex: 1; min-width: 0; font-weight: 800; font-size: .93rem; }
+.route-card .passage-list { padding: 0 12px 11px; }
+.route-card .passage-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px solid #e1e8f1;
+}
+.route-card .passage-destination { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .88rem; color: #253a56; font-weight: 600; }
+.route-card .time { flex: 0 0 auto; min-width: 60px; font-size: .9rem; }
+.route-card .time-unavailable { color: #647993; background: #eef2f7; font-weight: 500; }
+@media (max-width: 720px) {
+  .route-card .route-top { padding: 12px 13px 9px; }
+  .route-card .destination { font-size: .99rem; }
+  .route-card .passage-list { padding: 0 13px 11px; }
+  .route-card .passage-destination { font-size: .93rem; }
+  .route-card .time { font-size: .99rem; }
+}
+@media (max-width: 360px) {
+  .route-card .passage-row { flex-direction: row; align-items: center; }
+}
