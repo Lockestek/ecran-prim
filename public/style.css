@@ -24,6 +24,11 @@ button:disabled { opacity: .65; cursor: wait; }
 .passage-list { padding: 0 13px 11px; }
 .passage-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
 .passage-row + .passage-row { border-top: 1px solid #e1e8f1; }
+.passage-row:first-child { border-top: 1px solid #e1e8f1; }
+.route-top { padding-bottom: 9px; }
+.passage-row { padding: 7px 0; }
+.passage-destination { font-size: .88rem; color: #253a56; font-weight: 600; }
+.time { min-width: 60px; font-size: .9rem; }
 .passage-destination { flex: 1; min-width: 0; color: #61748c; font-size: .77rem; overflow-wrap: anywhere; }
 .time { display: inline-block; text-align: center; background: #e2efff; color: #153e6b; padding: 7px 9px; border-radius: 7px; font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .time-unavailable { background: #edf0f4; color: #596a80; }
