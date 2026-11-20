@@ -8,7 +8,7 @@ import { passagesFromLibre, nextPassages } from "../public/libre-passages.js";
 function createNode(tag = "div") {
   return {
     tag, children: [], textContent: "", className: "", dataset: {}, disabled: false,
-    classList: { add() {}, remove() {} },
+    classList: { add() {}, remove() {}, toggle() {} },
     addEventListener() {}, removeAttribute() {}, setAttribute() {},
     append(...nodes) { this.children.push(...nodes); },
     prepend(...nodes) { this.children.unshift(...nodes); },
