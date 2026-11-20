@@ -5,6 +5,7 @@ const notice = document.getElementById("notice");
 const clock = document.getElementById("clock");
 const refreshButton = document.getElementById("refresh");
 const refreshLabel = document.getElementById("refresh-label");
+const refreshIcon = document.getElementById("refresh-icon");
 const lastUpdated = document.getElementById("last-updated");
 const state = new Map();
 let groups = [];
@@ -19,6 +20,7 @@ let autoRefreshTimeoutId = null;
 function setRefreshLabel(label) {
   refreshLabel.textContent = label;
   refreshButton.setAttribute("aria-label", label);
+  refreshIcon.textContent = autoRefreshPaused ? "▶" : "↻";
 }
 function updateFreshness() {
   const times = [...state.values()].map(item => item.fetchedAt).filter(Boolean);
@@ -27,7 +29,7 @@ function updateFreshness() {
     return;
   }
   const latest = new Date(times.sort().at(-1));
-  lastUpdated.textContent = (autoRefreshPaused ? "Actualisation en pause · " : "Mis à jour à ") + formatter.format(latest);
+  lastUpdated.textContent = "Mis à jour à " + formatter.format(latest);
 }
 const formatter = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
 function el(tag, className, text) {
