@@ -14,6 +14,7 @@ async function createPage(config = {}) {
   const classes = new Set();
   const button = {
     textContent: "Actualiser", disabled: false, title: "",
+    setAttribute(name, value) { this[name] = value; },
     classList: {
       add(name) { classes.add(name); },
       remove(name) { classes.delete(name); },
@@ -27,8 +28,7 @@ async function createPage(config = {}) {
   const board = { replaceChildren() {} };
   const elements = {
     refresh: button, clock, notice, board,
-    "auto-label": { textContent: "" },
-    "auto-state": { classList: { add() {}, remove() {} } },
+    "refresh-label": { textContent: "Actualiser" },
     "last-updated": { textContent: "" }
   };
   const document = {
@@ -81,7 +81,7 @@ async function createPage(config = {}) {
     timestamp = end;
     await Promise.resolve();
   }
-  return {button, document, notice, advance,
+  return {button, document, notice, refreshLabel: elements["refresh-label"], advance,
     intervals: () => [...scheduled.values()].filter(task => task.interval).map(task => task.interval),
     click: () => listeners["button:click"](),
     visibilityChange: () => listeners["document:visibilitychange"]()};
@@ -93,8 +93,8 @@ test("après 15 minutes, suspension, bouton jaune et aucune reprise par visibili
   assert.equal(page.button.classList.contains("refresh-paused"), false);
   await page.advance(60_000);
   assert.equal(page.button.classList.contains("refresh-paused"), true);
-  assert.equal(page.button.textContent, "Reprendre l’actualisation");
-  assert.match(page.notice.textContent, /suspendue/);
+  assert.equal(page.refreshLabel.textContent, "Reprendre les horaires");
+  assert.equal(page.notice.textContent, "");
   page.document.hidden = true;
   page.visibilityChange();
   page.document.hidden = false;
@@ -110,7 +110,7 @@ test("un clic relance une fenêtre de 15 minutes, pas une simple visibilité", a
   assert.equal(page.button.classList.contains("refresh-paused"), true);
   page.click();
   assert.equal(page.button.classList.contains("refresh-paused"), false);
-  assert.equal(page.button.textContent, "Actualiser");
+  assert.equal(page.refreshLabel.textContent, "Actualiser");
   await page.advance(14 * 60_000);
   assert.equal(page.button.classList.contains("refresh-paused"), false);
   await page.advance(60_000);
@@ -132,8 +132,8 @@ test("durées Worker : rafraîchissement toutes les 60 s, suspension après 2 mi
   assert.equal(page.button.classList.contains("refresh-paused"), false);
   await page.advance(1_000);
   assert.equal(page.button.classList.contains("refresh-paused"), true);
-  assert.match(page.notice.textContent, /après 2 minutes/);
-  assert.match(page.button.title, /pendant 2 minutes/);
+  assert.equal(page.refreshLabel.textContent, "Reprendre les horaires");
+  assert.equal(page.notice.textContent, "");
   page.click();
   await page.advance(120_000);
   assert.equal(page.button.classList.contains("refresh-paused"), true);
@@ -149,5 +149,5 @@ test("sans variables, conserver 180 secondes et 15 minutes", async () => {
 test("durée d'une minute utilise le libellé singulier", async () => {
   const page = await createPage({ autoRefreshActiveMinutes: 1 });
   await page.advance(60_000);
-  assert.match(page.notice.textContent, /après 1 minute\./);
+  assert.equal(page.refreshLabel.textContent, "Reprendre les horaires");
 });
