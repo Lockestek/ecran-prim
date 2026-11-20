@@ -1,129 +1,122 @@
 # Architecture technique — Écran PRIM
 
-> **État documenté : 20 novembre 2026.** Source de vérité : code de la branche `main` du dépôt `Lockestek/ecran-prim`, examiné à partir du commit `41dd0f0`. Ce document décrit **ce que le code prévoit de servir** ; l'identité du code actuellement déployé sur Cloudflare n'a pas pu être vérifiée directement le 20/11/2026 (domaine non accessible depuis l'environnement d'audit). Les changements faits dans ces fichiers Markdown seuls n'impliquent aucun redéploiement du Worker.
+> **Référence :** configuration de la branche `main`, 20 novembre 2026. La révision effectivement servie par le domaine Cloudflare doit être contrôlée séparément.
 
-## 1. Finalité et périmètre
+## 1. Fonctionnement
 
-Écran public, indépendant d'Île-de-France Mobilités, des prochains passages PRIM/SIRI des lignes **163, 175 et 178**. Cinq cartes directionnelles sont configurées, regroupées visuellement en trois sections repliables, ouvertes par défaut : **Europe** (175 et 178), **Plaisance** (163 dans les deux sens) et **Soljenitsyne** (175). Le regroupement « Europe » est **une convention d'interface**, pas une preuve d'identité d'un quai physique.
+Écran public de prochains passages des lignes **163, 175 et 178**, basé exclusivement sur les réponses PRIM/SIRI. Cinq cartes directionnelles sont réparties en trois sections repliables, ouvertes par défaut : **Europe**, **Plaisance** et **Soljenitsyne**. Le regroupement d'affichage « Europe » n'implique pas un quai physique commun.
 
-L'interface (`public/index.html`, `public/style.css`, `public/app.js`) conserve un fond sombre, des cartes claires, un rendu adapté au mobile et les couleurs de ligne définies par CSS. La configuration est codée dans `shared/services.js`, et aucun éditeur des identifiants PRIM n'est exposé sur la page.
+Les éléments principaux sont :
+- `public/index.html`, `public/style.css`, `public/app.js` : interface et actualisation navigateur, fond sombre, cartes claires, mise en page mobile.
+- `shared/services.js` : définition des cinq cartes, références, lignes et filtres de destination.
+- `worker/src/index.js` : routage HTTP, cache Cloudflare, accès à PRIM et réponse JSON.
+- `shared/siri.js` : normalisation des références et filtrage des passages par groupe.
+- `shared/test-ref.js` : inspection SIRI par ligne, sans groupe imposé.
+- `shared/idfm.js` : découverte des arrêts via l'Open Data officiel IDFM.
 
-## 2. Hébergement et configuration
-
-| Élément | État constaté dans le dépôt |
-| --- | --- |
-| Dépôt / branche de référence | `Lockestek/ecran-prim` / `main` |
-| Plateforme | Cloudflare Workers + Static Assets, un seul Worker |
-| Nom Wrangler | `ecran-prim` |
-| Point d'entrée | `worker/src/index.js` |
-| Assets statiques | `public/` ; binding `ASSETS` |
-| Priorité de routage | `run_worker_first = ["/api/*"]` ; les autres routes passent aux assets |
-| Date de compatibilité | `2026-11-19` dans `wrangler.toml` |
-| Secret requis | `PRIM_API_KEY` (secret Worker Cloudflare ; développement dans `.dev.vars`, ignoré de Git) |
-| URL publique déclarée | https://prim.14ffffff.com/ |
-| URL workers.dev utilisée antérieurement | https://ecran-prim.helloscript.workers.dev/ |
-| Publication | `npm run deploy` / `wrangler deploy` ; aucune configuration de déploiement GitHub Actions présente dans le dépôt inspecté |
-
-**État de déploiement :** un diagnostic PRIM fourni lors des essais précédents renvoyait HTTP 200 et un SIRI valide avec la référence de démonstration `STIF:StopPoint:Q:463158:`. Cela valide ce **test daté**, pas la synchronisation actuelle entre `main` et le Worker en production. Le nom de Worker dans `wrangler.toml` et l'URL `workers.dev` ci-dessus doivent aussi être rapprochés de la configuration réelle du compte Cloudflare en cas de différence.
-
-## 3. Flux de données actif
+### Flux réellement implémenté
 
 ```text
-Navigateur  GET /, /style.css, /app.js
-    │
-    ├── GET /api/config                         → 5 groupes codés dans shared/services.js
-    │
-    └── GET /api/libre?line=...&ref=...         → 1 requête par couple (ligne, référence)
-                │                                  partagée entre cartes pendant un cycle
-                ▼
-        Cloudflare Worker
-          ├── normalisation MonitoringRef       shared/siri.js
-          ├── cache Cloudflare (120 s)
-          ├── appel PRIM stop-monitoring          apikey: env.PRIM_API_KEY
-          └── inspection SIRI + filtrage ligne    shared/test-ref.js
-                │
-                ▼
-        Navigateur : filtre le terminus par carte,
-        élimine annulations / passages périmés,
-        dédoublonne et affiche jusqu'à 3 passages.
+Navigateur
+  ├─ GET /api/config       → configuration des cinq cartes
+  └─ GET /api/libre?line=...&ref=... (une requête par ligne + quai et par cycle)
+           │
+           ▼
+    Cloudflare Worker
+      ├─ normalise MonitoringRef
+      ├─ vérifie caches.default (120 s)
+      ├─ GET PRIM stop-monitoring avec secret PRIM_API_KEY
+      └─ filtre la ligne, restitue les observations SIRI
+           │
+           ▼
+    Navigateur : sélectionne la destination de chaque carte,
+    élimine annulations et temps périmés, dédoublonne,
+    trie et affiche au plus trois prochains passages.
 ```
 
-- L'amont est `https://prim.iledefrance-mobilites.fr/marketplace/stop-monitoring?MonitoringRef=...`. La clé PRIM voyage dans l'en-tête `apikey` **du Worker vers PRIM uniquement**, jamais dans la page.
-- `/api/libre` accepte la ligne (1–8 caractères alphanumériques, mise en majuscules) et une référence normalisable. Il filtre la **ligne** côté Worker ; le **sens** est filtré côté navigateur par les variantes `destinationDisplay`, `destinationName`, `directionName` et `destination`.
-- La reconnaissance de ligne utilise `shared/test-ref.js` : 163 → `STIF:Line::C01185:`, 175 → `STIF:Line::C01196:`, 178 → `STIF:Line::C01199:`, ou `PublishedLineName` quand renseigné. Pour une nouvelle ligne, ajouter son `LineRef` avant de considérer `matchedVisits = 0` comme probant.
-- La réponse libre expose notamment `line`, `expectedLineRef`, `totalVisits`, `matchedVisits`, `observedLines`, `destinations`, `passages`, `truncated`, `ref`, `fetchedAt`. Seuls **30 passages correspondants** au plus sont retournés par l'inspecteur, avec `truncated: true` s'il y en a davantage.
-- Le rendu retire les courses `cancelled`/`canceled`, écarte les heures non valides ou antérieures de plus de 90 secondes, dédoublonne sur direction + heure + destination et affiche les trois passages les plus proches par direction. L'heure de passage provient des champs SIRI ; **aucun horaire n'est simulé**.
-- Le code `/api/passages` reste disponible pour l'ancien flux « groupe + ref », avec filtrage côté Worker par `shared/siri.js`. Il **n'est pas appelé** par la page principale.
+L'API amont est `https://prim.iledefrance-mobilites.fr/marketplace/stop-monitoring?MonitoringRef=...`. L'en-tête `apikey` n'est envoyé que du Worker vers PRIM. Le navigateur ne reçoit pas le secret.
 
-## 4. Contrat des endpoints
+Le Worker reconnaît les lignes à partir de leur `LineRef` ou du `PublishedLineName` :
+- **163** : `STIF:Line::C01185:`
+- **175** : `STIF:Line::C01196:`
+- **178** : `STIF:Line::C01199:`
 
-| Endpoint | Entrées | Fonction actuelle | Cache applicatif Worker |
+Le navigateur filtre ensuite les sens en comparant `destinationDisplay`, `destinationName`, `directionName` et `destination` aux termes `directions[].matches` du groupe. Les annulations sont exclues ; les horaires absents ou dépassés de plus de 90 secondes sont ignorés. Un passage affiché provient toujours de PRIM, jamais d'une simulation.
+
+## 2. Déploiement Cloudflare
+
+| Paramètre | Configuration du dépôt |
+| --- | --- |
+| Plateforme | Cloudflare Worker + Static Assets |
+| Domaine public | https://prim.14ffffff.com/ |
+| Nom Wrangler | `ecran-prim` |
+| Entrée du Worker | `worker/src/index.js` |
+| Fichiers statiques | `public/`, binding `ASSETS` |
+| Ordre de routage | `run_worker_first = ["/api/*"]` |
+| `compatibility_date` | `2026-11-19` |
+| Clé PRIM | `PRIM_API_KEY`, secret Cloudflare côté serveur |
+| Publication | `npm run deploy` (`wrangler deploy`) |
+
+**Vérification opérationnelle :** confirmer dans Cloudflare que le domaine personnalisé pointe sur ce Worker, que `PRIM_API_KEY` est lié à la version active et que le code déployé correspond à `main`. Un commit GitHub seul ne confirme pas le déploiement.
+
+## 3. API exposées
+
+| Endpoint | Paramètres | Réponse / utilisation | Cache Worker |
 | --- | --- | --- | --- |
-| `GET /api/config` | — | `groups`, `refreshSeconds: 180`, `keyConfigured` | `no-store` |
-| `GET /api/libre` | `line`, `ref` | Inspection libre PRIM pour une ligne et une référence ; ne dépend d'aucun groupe | **120 s**, clé canonique ligne/ref normalisées |
-| `GET /api/passages` | `group`, `ref` | Ancienne API métier, rejette les groupes inconnus et filtre les destinations | **120 s**, selon la requête entrante |
-| `GET /api/discover` | `group` connu | Candidats de quais via Open Data `arrets-lignes` et `arrets` ; **sens non certifié** | **21 600 s (6 h)** |
-| `GET /api/diagnostics` | — | Sonde PRIM sur `STIF:StopPoint:Q:463158:` : HTTP, validité SIRI, latence, date | **300 s (5 min)** |
-| `/api/test-ref` | — | **Ancienne route supprimée**, remplacée par `/api/libre` | — |
+| `/api/config` | aucun | `groups`, `refreshSeconds: 180`, `keyConfigured` | aucun |
+| `/api/libre` | `line`, `ref` | Toutes les observations de la ligne pour le quai ; source de la page principale | 120 s |
+| `/api/passages` | `group`, `ref` | Passages filtrés par groupe et destination côté Worker | 120 s |
+| `/api/discover` | `group` | Candidats IDFM issus de `arrets-lignes` et `arrets` ; sens à vérifier | 6 h |
+| `/api/diagnostics` | aucun | Statut de la connexion PRIM, validité SIRI et latence (référence sonde `STIF:StopPoint:Q:463158:`) | 5 min |
 
 Exemples :
-
 ```text
 https://prim.14ffffff.com/api/libre?line=175&ref=IDFM:36863
-https://prim.14ffffff.com/api/libre?line=163&ref=IDFM:483464
 https://prim.14ffffff.com/api/passages?group=163-plaisance-nanterre&ref=IDFM:26967
-https://prim.14ffffff.com/api/discover?group=175-courbevoie-europe
+https://prim.14ffffff.com/api/discover?group=163-plaisance-clichy
 https://prim.14ffffff.com/api/diagnostics
 ```
 
-Le Worker retourne du JSON ; les erreurs portent un champ `error` et un statut HTTP adapté (400/404/405/429/502/503 selon le cas). Seule **`/api/libre` vérifie explicitement la méthode `GET`** dans le code actuel : le préfixe « GET » de ce tableau décrit l'usage prévu, pas une restriction uniformément appliquée à toutes les routes.
+`/api/libre` normalise la ligne (alphanumérique, 1 à 8 caractères) et la référence, puis met en cache la paire canonique `line/ref`. Sa réponse contient notamment `ref`, `fetchedAt`, `line`, `expectedLineRef`, `totalVisits`, `matchedVisits`, `observedLines`, `destinations`, `passages` (au plus 30) et `truncated`. Le filtrage de la **direction** reste assuré par le navigateur.
 
-### Identifiants acceptés
+La normalisation accepte une référence `STIF:StopPoint:Q:<id>:`, `STIF:StopArea:SP:<id>:`, `IDFM:<id>`, `stop_point:IDFM:<id>` ou un identifiant numérique. Les formes `IDFM:<id>` sont converties en références de **quai candidates**, sans prouver qu'il s'agit d'un `arrid` physique.
 
-`normalizeRef` (dans `shared/siri.js`) accepte `STIF:StopPoint:Q:<id>:`, `STIF:StopArea:SP:<id>:`, `IDFM:<id>`, `stop_point:IDFM:<id>` ou un entier de 4 à 9 chiffres. Pour les formes `IDFM:<id>`/entier, il fabrique `STIF:StopPoint:Q:<id>:` **pour les besoins du test** ; cette conversion syntaxique ne démontre pas que l'identifiant initial était un quai physique plutôt qu'une zone ou un pôle GTFS. Voir `docs/STOP_MAPPING.md`.
+La découverte `/api/discover` est réservée aux groupes déclarés dans `shared/services.js` ; elle recoupe les correspondances de ligne du dataset `arrets-lignes` avec les entrées physiques de `arrets`. Lire `diagnostics.lineStopsReturned`, `diagnostics.inRequestedTown` et `diagnostics.matchedStopPoints` si `candidates` est vide : aucune réponse ne permet à elle seule de conclure qu'un quai n'existe pas.
 
-### Découverte des arrêts
+## 4. Mapping actuellement configuré
 
-`shared/idfm.js` interroge les jeux de données officiels `arrets-lignes` (recherche `route_id = 'IDFM:Cxxxxx'`) et `arrets` (commune), avec pagination par blocs de 100, limite de 2 000 enregistrements et délai de 12 s par requête. La sortie inclut `candidates` et `diagnostics` (`lineStopsReturned`, `inRequestedTown`, `matchedStopPoints`, etc.). Si `candidates: []`, lire ces diagnostics : ce n'est **ni une preuve d'absence d'arrêt ni une preuve d'invalidité du quai**.
-
-## 5. Cartes alimentées par le navigateur
-
-| Groupe (`shared/services.js`) | Ligne | Sens affiché | `refs` sur `main` au 20/11 |
+| Groupe | Ligne | Arrêt / direction | `ref` |
 | --- | --- | --- | --- |
-| `175-soljenitsyne` | 175 | Les Bruyères | `IDFM:71427` |
-| `175-courbevoie-europe` | 175 | Porte de Saint-Cloud | **`IDFM:36863`** |
-| `178-europe` | 178 | La Défense | `IDFM:72120` |
-| `163-plaisance-clichy` | 163 | Porte de Clichy | `IDFM:483464` |
-| `163-plaisance-nanterre` | 163 | Nanterre – Préfecture RER | `IDFM:26967` |
+| `175-soljenitsyne` | 175 | Soljenitsyne → Les Bruyères | `IDFM:71427` |
+| `175-courbevoie-europe` | 175 | Courbevoie – Europe → Porte de Saint-Cloud | `IDFM:36863` |
+| `178-europe` | 178 | Europe → La Défense | `IDFM:72120` |
+| `163-plaisance-clichy` | 163 | Plaisance → Porte de Clichy | `IDFM:483464` |
+| `163-plaisance-nanterre` | 163 | Plaisance → Nanterre – Préfecture RER | `IDFM:26967` |
 
-La documentation antérieure citait encore `IDFM:471433` pour la 175 à Courbevoie–Europe : **c'est une référence historique, plus configurée pour la carte actuelle**. Les deux sens de la 163 sont séparés en deux groupes, chacun avec son propre quai ; le navigateur sait mutualiser un même couple ligne/ref quand plusieurs cartes le réutilisent, mais **il n'interroge pas les deux quais 163 pour chaque sens** dans la configuration courante.
+Les deux correspondances de la **163 Plaisance** sont confirmées au niveau **ligne + destination SIRI**. Pour les trois autres groupes, l'attribution quai/sens et la nature physique de la référence restent à vérifier. Les détails et la méthode de validation se trouvent dans [STOP_MAPPING.md](STOP_MAPPING.md).
 
-La correspondance directionnelle des deux références Plaisance a été observée dans les réponses PRIM du 19/11/2026. Pour les trois autres cartes, le degré de certification (quai réel, sens et origine de la référence) est détaillé dans `docs/STOP_MAPPING.md` ; ne pas assimiler la présence d'une référence dans le code à une validation sur site.
+## 5. Actualisation et cache
 
-## 6. Rafraîchissement et caches
+- Un appel `/api/config` et un premier chargement des passages ont lieu à l'ouverture.
+- L'actualisation automatique a lieu **toutes les 180 s** tant que l'onglet est visible.
+- Elle s'arrête après **15 minutes réelles**, même si l'onglet était masqué ; le bouton devient jaune (« Reprendre l'actualisation »).
+- Un clic sur le bouton jaune recharge les données et démarre une nouvelle période de 15 minutes. Le bouton « Actualiser » durant une période active ne prolonge pas sa durée.
+- Le retour à un onglet visible pendant la période active déclenche un rafraîchissement ; l'horloge et les comptes à rebours sont recalculés toutes les **15 s**, fuseau `Europe/Paris`.
+- `fetch(..., { cache: "no-store" })` côté navigateur n'invalide pas `caches.default` côté Worker. Le champ `fetchedAt` indique quand PRIM a réellement été interrogée ; les réponses réussies sont stockées jusqu'à leur TTL.
+- Timeout réseau vers PRIM : **12 s**. Les erreurs amont sont répercutées avec un code d'erreur HTTP/JSON, notamment 429 si quota atteint.
 
-- À l'ouverture : `GET /api/config`, création des sections/cartes puis une première récupération des horaires.
-- Actualisation automatique **toutes les 180 s**, **uniquement quand l'onglet est visible**. Au retour sur l'onglet avant expiration, un rafraîchissement est déclenché.
-- **15 minutes après l'ouverture**, l'automatisme s'arrête, même si l'onglet était masqué ou l'ordinateur en veille. Le bouton devient jaune et indique « Reprendre l'actualisation ».
-- Un clic sur le bouton jaune déclenche une actualisation et ouvre une **nouvelle fenêtre de 15 minutes**. Un clic sur « Actualiser » pendant la fenêtre active rafraîchit les horaires **sans prolonger** son échéance.
-- Horloge et compte à rebours recalculés toutes les **15 s**, fuseau `Europe/Paris`.
-- Le navigateur utilise `fetch(..., { cache: "no-store" })` ; **cela n'annule pas le cache `caches.default` du Worker**. Les temps `fetchedAt` peuvent donc être antérieurs au dernier clic. Le cache Cloudflare est local à son fonctionnement edge, pas un verrou distribué garantissant une seule requête PRIM mondiale.
-- Appel PRIM : timeout **12 s** ; si HTTP 429, le Worker répercute 429 ; les autres échecs HTTP amont deviennent 502. Seules les réponses HTTP réussies sont mises en cache via `ctx.waitUntil(cache.put(...))`.
+## 6. Sécurité et exploitation
 
-## 7. Sécurité : état réellement implémenté et limites
+**En place dans le code :** clé PRIM côté serveur uniquement, normalisation des références, validation des lignes pour `/api/libre`, liste de groupes autorisés pour `/api/passages` et `/api/discover`, en-tête `X-Content-Type-Options: nosniff`, caches limitant les appels externes.
 
-**Implémenté :** secret PRIM côté Worker, réponses JSON avec `X-Content-Type-Options: nosniff`, validation de la ligne et de la référence sur `/api/libre`, liste fermée des groupes sur `/api/passages` et `/api/discover`, cache pour amortir les appels.
+**À protéger :** les cinq routes `/api/*` sont accessibles publiquement dans le Worker de référence. Le dépôt ne contient pas d'authentification pour `/api/diagnostics` ou `/api/discover`, ni de contrôle de débit individuel. Pour réserver le diagnostic à l'administrateur, prévoir Cloudflare Access/WAF ou une authentification spécifique ; pour `/api/libre`, prévoir un plafonnement d'usage afin de préserver le quota PRIM. Une éventuelle règle de sécurité configurée directement dans le dashboard Cloudflare doit être vérifiée séparément.
 
-**Non implémenté dans `main` au 20/11 :** authentification privée des endpoints de diagnostic, Cloudflare Access, limitation de débit dédiée, quotas par client et autorisations d'administration. **Les cinq routes `/api/*` restent publiques** dans le code examiné, y compris `/api/diagnostics`, `/api/discover` et `/api/libre`. L'absence de CORS permissif n'empêche pas un appel HTTP direct. `keyConfigured` indique publiquement la présence du secret, **mais pas sa valeur**.
-
-Évolution envisagée, **à ne pas présenter comme déployée** : conserver `/api/config` et les horaires nécessaires à la page publique ; protéger ou retirer les diagnostics/découvertes administratives, limiter les demandes libres et mettre des règles Cloudflare WAF / Rate Limiting (voire Access pour les URL privées). Penser aux quotas PRIM et à l'abus de cache par références arbitraires.
-
-## 8. Développement, tests et publication
+### Développement / publication
 
 ```sh
 npm install
 cp .env.example .dev.vars
-# Renseigner PRIM_API_KEY uniquement dans .dev.vars (ne pas versionner).
+# Renseigner PRIM_API_KEY dans .dev.vars (jamais commiter)
 npm test
 npm run dev
 ```
@@ -134,19 +127,8 @@ npx wrangler secret put PRIM_API_KEY
 npm run deploy
 ```
 
-- Vérifier localement les tests Node `tests/*.test.js` (`npm test`). Le présent travail documentaire **n'a pas exécuté** ces tests sur un environnement Cloudflare.
-- Après déploiement : vérifier `/api/config`, `/api/diagnostics`, chaque couple ligne/ref de `/api/libre`, puis les cinq cartes sur desktop et mobile. Vérifier le nom de route, le domaine custom et les bindings effectifs dans le dashboard Cloudflare.
-- Un commit sur `main` **ne démontre pas** un déploiement automatique, ni que le domaine sert cette révision. Les Preview Builds et la protection privée des API demandent une configuration / implémentation distinctes.
-- Avant d'ajouter une carte ou une nouvelle ligne, suivre impérativement la procédure de `docs/STOP_MAPPING.md`.
+Après publication, contrôler `/api/config`, `/api/diagnostics`, chaque couple ligne/ref et le rendu des cinq cartes sur ordinateur et mobile. Pour ajouter une ligne ou un arrêt, suivre [STOP_MAPPING.md](STOP_MAPPING.md).
 
-## 9. Références
+## 7. Fichiers de référence
 
-- [Configuration Cloudflare](../wrangler.toml)
-- [Worker / endpoints](../worker/src/index.js)
-- [Configuration des cinq cartes](../shared/services.js)
-- [Parser SIRI et normalisation](../shared/siri.js)
-- [Inspection par ligne](../shared/test-ref.js)
-- [Découverte IDFM](../shared/idfm.js)
-- [Client et actualisation](../public/app.js)
-- [Mapping et procédure d'ajout des arrêts](STOP_MAPPING.md)
-- [Référentiel officiel IDFM — Arrêts](https://data.iledefrance-mobilites.fr/explore/dataset/arrets/)
+- [Worker](../worker/src/index.js) · [Services](../shared/services.js) · [SIRI](../shared/siri.js) · [Inspection libre](../shared/test-ref.js) · [Recherche IDFM](../shared/idfm.js) · [Client](../public/app.js) · [Wrangler](../wrangler.toml).
