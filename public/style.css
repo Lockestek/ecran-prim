@@ -29,36 +29,29 @@ button:disabled { opacity: .65; cursor: wait; }
 @media (prefers-reduced-motion: reduce) { .stop-group-chevron { transition: none; } }
 .stop-group-content { display: grid; gap: 10px; }
 .route-card { background: #f8fbff; color: #17283d; border-radius: 13px; min-width: 0; overflow: hidden; }
-.route-top { display: flex; align-items: center; gap: 11px; padding: 14px 13px 8px; }
+.route-top { display: flex; align-items: center; gap: 11px; padding: 14px 13px 9px; }
 .line { font-size: 1.25rem; font-weight: 800; border-radius: 7px; min-width: 52px; height: 42px; display: grid; place-items: center; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .line[data-line="163"] { background: #dc9600; color: #000; }
 .line[data-line="175"], .line[data-line="178"] { background: #0055c8; color: #fff; }
 .destination { margin: 0; font-size: .94rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
 .direction + .direction { border-top: 1px solid #e1e8f1; }
 .passage-list { padding: 0 13px 11px; }
-.passage-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
-.passage-row + .passage-row { border-top: 1px solid #e1e8f1; }
-.passage-row:first-child { border-top: 1px solid #e1e8f1; }
-.route-top { padding-bottom: 9px; }
-.passage-row { padding: 7px 0; }
-.passage-destination { font-size: .88rem; color: #253a56; font-weight: 600; }
-.time { min-width: 60px; font-size: .9rem; }
-.passage-destination { flex: 1; min-width: 0; color: #61748c; font-size: .77rem; overflow-wrap: anywhere; }
-.time { display: inline-block; text-align: center; background: #e2efff; color: #153e6b; padding: 7px 9px; border-radius: 7px; font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.passage-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px solid #e1e8f1; }
+.passage-destination { flex: 1; min-width: 0; color: #61748c; font-size: .77rem; font-weight: 600; overflow-wrap: anywhere; }
+.time { display: inline-block; min-width: 60px; text-align: center; background: #e2efff; color: #153e6b; padding: 7px 9px; border-radius: 7px; font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .time-unavailable { background: #edf0f4; color: #596a80; }
-.passage-empty { margin: 0; padding: 2px 13px 14px; font-size: .83rem; color: #61748c; }
 .notice { color: #ffcf8c; font-size: .85rem; margin: 20px 0 0; }
-.notice:empty, [hidden] { display: none !important; }
+.notice:empty { display: none !important; }
 .last-updated { text-align: right; font-size: .82rem; line-height: 1.2; color: #a4b8d0; margin: 0; min-height: 1em; white-space: nowrap; padding-right: 14px; }
-.visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (max-width: 900px) { .board { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-@media (max-width: 720px) { .shell { padding: 20px 14px calc(100px + env(safe-area-inset-bottom,0px)); } .header { margin-bottom: 20px; gap: 10px; min-height: 72px; } #clock { font-size: clamp(2.3rem, 10vw, 3rem); } .controls { min-width: 0; gap: 6px; } #refresh { min-width: 0; min-height: 44px; padding: 9px 12px; font-size: .88rem; } .last-updated { font-size: .76rem; padding-right: 12px; } .board { grid-template-columns: minmax(0,1fr); gap: 20px; } .stop-group-content { gap: 9px; } .destination { font-size: 1rem; } .time { font-size: 1.05rem; } }
-
-@media (max-width: 360px) { .header { gap: 8px; } #clock { font-size: 2.1rem; } #refresh { font-size: .82rem; padding: 9px 10px; } .last-updated { font-size: .7rem; padding-right: 10px; } }
-
 /* Mobile : proportions et style du bandeau de main.
    L'horloge et le CTA restent visibles ; le texte de mise à jour reste en tête. */
 @media (max-width: 720px) {
+  .shell { padding: 20px 14px calc(100px + env(safe-area-inset-bottom,0px)); }
+  .board { grid-template-columns: minmax(0,1fr); gap: 20px; }
+  .stop-group-content { gap: 9px; }
+  .destination { font-size: 1rem; }
+  .time { font-size: 1.05rem; }
   .header {
     display: block;
     min-height: 0;
@@ -67,6 +60,7 @@ button:disabled { opacity: .65; cursor: wait; }
   .controls { display: block; }
   .last-updated {
     text-align: right;
+    font-size: .76rem;
     padding-right: 0;
   }
   .header::after {
@@ -124,3 +118,4 @@ button:disabled { opacity: .65; cursor: wait; }
     border-color: #b67b00;
   }
 }
+@media (max-width: 360px) { .last-updated { font-size: .7rem; } }
