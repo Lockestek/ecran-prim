@@ -1,11 +1,6 @@
 import { passagesFromLibre, nextPassages } from "./libre-passages.js";
 
-// Réglages de présentation communs à toutes les cartes.
-const CARD_DISPLAY = {
-  timeDisplay: "minutes", // "minutes", "hour" ou "both"
-  passagesPerDirection: 2,
-  showStopName: true
-};
+const CARD_DISPLAY = { timeDisplay: "minutes", passagesPerDirection: 2, showStopName: true };
 
 const board = document.getElementById("board");
 const notice = document.getElementById("notice");
@@ -64,13 +59,8 @@ function renderBoard(configGroups) {
     if (!sections.has(name)) sections.set(name, []);
     sections.get(name).push(group);
   }
-  // Ordre de lecture : les arrêts avec plusieurs directions d'abord.
-  const order = ["Europe", "Plaisance", "Soljenitsyne"];
-  const names = [...sections.keys()].sort((a, b) => {
-    const ia = order.indexOf(a), ib = order.indexOf(b);
-    return (ia < 0 ? order.length : ia) - (ib < 0 ? order.length : ib);
-  });
-  for (const name of names) {
+  // L'ordre est celui déclaré dans shared/services.js, sans liste codée en dur.
+  for (const name of sections.keys()) {
     const entries = sections.get(name);
     // Accordéon natif : chaque arrêt peut être replié sans affecter les requêtes.
     const wrapper = el("details", "stop-group");
@@ -97,7 +87,10 @@ function renderGroup(group, parent) {
     const section = el("section", "direction");
     const top = el("div", "route-top");
     const lineBadge = el("span", "line", group.line);
-    lineBadge.dataset.line = group.line;
+    if (group.badge) {
+      lineBadge.style.backgroundColor = group.badge.background;
+      lineBadge.style.color = group.badge.color;
+    }
     const heading = el("h3", "destination", direction.fallbackLabel || "Direction indisponible");
     top.append(lineBadge, heading);
     section.append(top);
@@ -215,6 +208,7 @@ async function init() {
       autoRefreshActiveMinutes = config.autoRefreshActiveMinutes;
     }
     groups = config.groups;
+    if (config.display) Object.assign(CARD_DISPLAY, config.display);
     board.replaceChildren();
     renderBoard(groups);
     notice.textContent = config.keyConfigured ? "" : "Horaires indisponibles";
