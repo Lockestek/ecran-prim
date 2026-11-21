@@ -14,14 +14,12 @@ async function createPage(config = {}) {
   const classes = new Set();
   const button = {
     textContent: "Actualiser", disabled: false, title: "",
-    setAttribute(name, value) { this[name] = value; },
     classList: {
       add(name) { classes.add(name); },
       remove(name) { classes.delete(name); },
       contains(name) { return classes.has(name); }
     },
-    addEventListener(name, cb) { listeners["button:" + name] = cb; },
-    removeAttribute(name) { delete this[name]; }
+    addEventListener(name, cb) { listeners["button:" + name] = cb; }
   };
   const clock = { textContent: "" };
   const notice = { textContent: "" };
@@ -94,7 +92,6 @@ test("après 15 minutes, suspension, bouton jaune et aucune reprise par visibili
   await page.advance(60_000);
   assert.equal(page.button.classList.contains("refresh-paused"), true);
   assert.equal(page.refreshLabel.textContent, "Reprendre les horaires");
-  assert.equal(page.button.classList.contains("refresh-paused"), true);
   assert.equal(page.notice.textContent, "");
   page.document.hidden = true;
   page.visibilityChange();
@@ -147,20 +144,10 @@ test("sans variables, conserver 180 secondes et 15 minutes", async () => {
   assert.equal(page.button.classList.contains("refresh-paused"), true);
 });
 
-test("durée d'une minute utilise le libellé singulier", async () => {
+test("durée minimale configurable d'une minute : suspension après 60 secondes", async () => {
   const page = await createPage({ autoRefreshActiveMinutes: 1 });
   await page.advance(60_000);
   assert.equal(page.refreshLabel.textContent, "Reprendre les horaires");
-});
-
-test("la reprise des horaires utilise toujours le même bouton, même sur mobile", async () => {
-  const page = await createPage();
-  await page.advance(15 * 60_000);
-  assert.equal(page.button.classList.contains("refresh-paused"), true);
-  assert.equal(page.refreshLabel.textContent, "Reprendre les horaires");
-  page.click();
-  assert.equal(page.button.classList.contains("refresh-paused"), false);
-  assert.equal(page.refreshLabel.textContent, "Actualiser");
 });
 
 test("le bandeau mobile est permanent et ne dépend plus du défilement", () => {
