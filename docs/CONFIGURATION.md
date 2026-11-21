@@ -1,0 +1,56 @@
+# Configurer l'écran depuis GitHub
+
+**Fichier unique à modifier : [`shared/services.js`](../shared/services.js)**, objet `BOARD_CONFIG`. Aucun développement de composant ni modification CSS/Worker n'est requis pour ajouter, modifier ou supprimer une carte de bus.
+
+## Organisation
+
+- `display` : `timeDisplay: "minutes"`, `passagesPerDirection: 2`, `showStopName: true`. Options d'heure : `"hour"` ou `"both"`.
+- `lines` : clés des lignes affichables, `lineRef` SIRI officiel et, si nécessaire, couleurs du badge `badge: { background, color }`. Sans badge personnalisé : bleu comme les lignes 175/178 actuelles.
+- `stops` : liste ordonnée des sections d'arrêt ; `id` unique, `name` affiché, `town` et `aliases` utilisés par la découverte Open Data.
+- `services` : une carte pour le couple arrêt/ligne/référence(s). `id` unique, `line` (présente dans `lines`), `refs` (références de quais validées), et `directions`.
+- `directions` : `id` unique dans la carte, `fallbackLabel` d'attente, `matches` pour sélectionner la direction à partir des informations SIRI. Les noms et destinations des passages continuent à provenir de PRIM.
+
+Les tableaux `stops`, `services` et `directions` déterminent l'ordre de l'écran. Deux services de la même ligne et du même arrêt peuvent cibler des quais différents.
+
+## Exemple : ajouter une nouvelle ligne et un nouvel arrêt
+
+Dans `BOARD_CONFIG.lines`, ajouter :
+
+```js
+"999": { lineRef: "STIF:Line::C09999:", badge: { background: "#0055c8", color: "#fff" } }
+```
+
+Dans `BOARD_CONFIG.stops`, ajouter un élément (à l'endroit souhaité) :
+
+```js
+{
+  id: "nouvel-arret", name: "Nouvel arrêt", town: "Paris",
+  aliases: ["nouvel arret"],
+  services: [{
+    id: "999-nouvel-arret", line: "999", refs: ["IDFM:99999"],
+    directions: [
+      { id: "centre", fallbackLabel: "Centre", matches: ["centre"] },
+      { id: "gare", fallbackLabel: "Gare", matches: ["gare"] }
+    ]
+  }]
+}
+```
+
+**Exemple fictif exclusivement :** ne pas utiliser les identifiants 999 ou 99999 sans les remplacer par des données officielles vérifiées.
+
+## Ajouter / retirer / modifier
+
+1. **Ajouter un arrêt** : insérer un objet dans `stops`, avec au moins un `service`. L'ordre de la liste est celui des sections.
+2. **Ajouter une carte à un arrêt** : insérer un `service` dans son tableau `services`, avec `line`, `refs` et `directions`.
+3. **Ajouter une direction à une carte** : insérer un élément dans `directions`. Le filtrage repose sur `matches`, pas sur un libellé de destination codé en dur.
+4. **Changer de ligne, de quai, de nom ou de direction** : modifier les valeurs correspondantes. Une ligne nouvelle doit être enregistrée dans `lines` avec sa vraie `lineRef`.
+5. **Supprimer** : retirer le `service` ou l'arrêt de la liste ; retirer également la ligne dans `lines` lorsqu'elle n'est plus utilisée.
+6. **Affichage** : modifier `display` pour changer le nombre de passages et l'heure affichée sans toucher aux composants.
+
+## Validation avant fusion
+
+Tester les vrais couples ligne/quai avec `/api/libre?line=...&ref=...` et vérifier `directionName`, `destinationDisplay`, `destinationName` ainsi que `LineRef`. Le référentiel IDFM fournit des candidats, mais ne valide pas le sens à lui seul. Voir [STOP_MAPPING.md](STOP_MAPPING.md).
+
+Exécuter `npm test` puis contrôler `/api/config` et la page sur desktop/tablette/mobile. Une modification GitHub du fichier nécessite un nouveau déploiement du Worker pour être visible sur le domaine ; aucune interface d'administration n'est ajoutée. La configuration conserve le fonctionnement du cache et du rafraîchissement existants.
+
+**Note :** les endpoints historiques `/api/passages` et `/api/discover` restent alimentés par la même configuration ; la page publique continue d'interroger `/api/libre`.
