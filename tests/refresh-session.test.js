@@ -174,3 +174,13 @@ test("le bandeau mobile est permanent et ne dépend plus du défilement", () => 
   assert.match(mobileBar, /\.last-updated\s*\{[^}]*text-align: right/s);
   assert.doesNotMatch(app, /IntersectionObserver|mobile-docked/);
 });
+
+test("le CTA est centré et le bandeau mobile conserve les proportions de main", () => {
+  const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+  assert.match(css, /#refresh\s*\{[^}]*justify-content: center;[^}]*text-align: center;/s);
+  const mobile = css.slice(css.indexOf("/* Mobile : proportions"));
+  assert.match(mobile, /height: calc\(66px \+ env\(safe-area-inset-bottom, 0px\)\)/);
+  assert.match(mobile, /#clock\s*\{[^}]*left: 16px;[^}]*font-size: 1\.15rem;/s);
+  assert.match(mobile, /#refresh\s*\{[^}]*right: 16px;[^}]*min-height: 44px;[^}]*padding: 9px 16px;/s);
+  assert.match(mobile, /\.last-updated\s*\{[^}]*text-align: right;/s);
+});
