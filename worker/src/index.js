@@ -1,4 +1,4 @@
-import { GROUPS } from "../../shared/services.js";
+import { BOARD_CONFIG, GROUPS } from "../../shared/services.js";
 import { normalizeRef, parsePassages } from "../../shared/siri.js";
 import { findOfficialStopCandidates } from "../../shared/idfm.js";
 import { inspectStopMonitoring } from "../../shared/test-ref.js";
@@ -59,6 +59,7 @@ export default {
       if (url.pathname === "/api/config") {
         return json({
           groups: GROUPS,
+          display: BOARD_CONFIG.display,
           refreshSeconds: configuredInteger(env.AUTO_REFRESH_INTERVAL_SECONDS, 180, 60, 3600),
           autoRefreshActiveMinutes: configuredInteger(env.AUTO_REFRESH_ACTIVE_MINUTES, 15, 1, 1440),
           libreCacheSeconds: configuredInteger(env.LIBRE_CACHE_TTL_SECONDS, 120, 0, 3600),
