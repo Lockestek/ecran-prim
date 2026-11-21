@@ -56,10 +56,22 @@ button:disabled { opacity: .65; cursor: wait; }
 
 @media (max-width: 360px) { .header { gap: 8px; } #clock { font-size: 2.1rem; } #refresh { font-size: .82rem; padding: 9px 10px; } .last-updated { font-size: .7rem; padding-right: 10px; } }
 
-/* Mobile : horloge et CTA restent les mêmes éléments interactifs. Le bandeau
-   n'apparaît que lorsque l'en-tête est sorti par le haut de l'écran. */
+/* Mobile : bandeau permanent. L'horloge et le bouton existants y sont
+   positionnés sans créer de doublons ni déplacer le texte de mise à jour. */
 @media (max-width: 720px) {
-  .header.mobile-docked::after {
+  .header {
+    display: block;
+    min-height: 0;
+    margin-bottom: 20px;
+  }
+  .controls {
+    display: block;
+  }
+  .last-updated {
+    text-align: right;
+    padding-right: 0;
+  }
+  .header::after {
     content: "";
     position: fixed;
     z-index: 19;
@@ -70,21 +82,22 @@ button:disabled { opacity: .65; cursor: wait; }
     box-shadow: 0 -8px 25px rgba(0, 0, 0, .22);
     pointer-events: none;
   }
-  .header.mobile-docked #clock {
+  #clock {
     position: fixed;
     z-index: 20;
     left: 14px;
     bottom: calc(15px + env(safe-area-inset-bottom, 0px));
+    margin: 0;
     font-size: clamp(2.3rem, 10vw, 3rem);
   }
-  .header.mobile-docked #refresh {
+  #refresh {
     position: fixed;
     z-index: 20;
     right: 14px;
     bottom: calc(13px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 125px);
   }
 }
 @media (max-width: 360px) {
-  .header.mobile-docked #clock { left: 14px; font-size: 2.1rem; }
-  .header.mobile-docked #refresh { right: 14px; }
+  #clock { font-size: 2.1rem; }
 }
