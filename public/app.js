@@ -282,7 +282,9 @@ refreshButton.addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && checkAutoRefreshDeadline()) refreshAll();
 });
-// Le bandeau mobile réutilise l'horloge et le même bouton new Date());
+// Actualiser les temps affichés et l’horloge sans nouvelle requête réseau.
+setInterval(() => {
+  clock.textContent = formatter.format(new Date());
   for (const id of state.keys()) renderPassages(id);
 }, 15000);
 init();
