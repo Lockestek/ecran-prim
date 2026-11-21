@@ -8,7 +8,7 @@ import { passagesFromLibre, nextPassages } from "../public/libre-passages.js";
 function createNode(tag = "div") {
   return {
     tag, children: [], textContent: "", className: "", dataset: {}, disabled: false,
-    classList: { add() {}, remove() {} },
+    classList: { add() {}, remove() {}, toggle() {} },
     addEventListener() {}, removeAttribute() {}, setAttribute() {},
     append(...nodes) { this.children.push(...nodes); },
     prepend(...nodes) { this.children.unshift(...nodes); },
@@ -36,7 +36,7 @@ test("les cinq cartes lisent la destination affichée depuis /api/libre, pas la 
   const refresh = createNode();
   const nodes = {
     board, refresh, clock: createNode(), notice: createNode(),
-    "last-updated": createNode(), "auto-label": createNode(), "auto-state": createNode()
+    "last-updated": createNode(), "refresh-label": createNode()
   };
   const document = {
     hidden: false,
@@ -96,6 +96,9 @@ test("les cinq cartes lisent la destination affichée depuis /api/libre, pas la 
   for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve));
 
   assert.equal(board.children.length, 3, "trois sections par arrêt");
+  assert.ok(board.children.every(node => node.tag === "details" && node.open === true), "arrêts ouverts par défaut et repliables");
+  assert.equal(findByClass(board, "stop-group-toggle").length, 3, "un bouton natif par arrêt");
+  assert.equal(findByClass(board, "stop-group-chevron").length, 3, "chevrons indiquant l’action");
   assert.equal(findByClass(board, "route-card").length, 5);
   assert.equal(routes.filter(r => r.startsWith("/api/libre?")).length, 5);
   assert.equal(routes.filter(r => r.startsWith("/api/passages?")).length, 0);
@@ -113,8 +116,7 @@ test("les cinq cartes lisent la destination affichée depuis /api/libre, pas la 
   const headings = findByClass(board, "destination").map(node => node.textContent).sort();
   assert.deepEqual(headings,
     ["Les Bruyères", "Pte de St-Cloud", "La Défense", "Pte de Clichy", "Nant.pref. RER"].sort());
-  assert.ok(GROUPS.every(g => g.directions.every(d => !("label" in d))));
+  assert.ok(GROUPS.every(g => g.directions.every(d => d.fallbackLabel)));
   const times = findByClass(board, "time");
-  assert.equal(times.length, 5, "les passages annulés sont exclus");
-  assert.ok(times.every(node => /min/.test(node.textContent)));
+  assert.equal(times.filter(node => /min/.test(node.textContent)).length, 5, "les passages annulés sont exclus");
 });

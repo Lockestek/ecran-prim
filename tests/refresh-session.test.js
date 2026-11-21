@@ -19,16 +19,14 @@ async function createPage(config = {}) {
       remove(name) { classes.delete(name); },
       contains(name) { return classes.has(name); }
     },
-    addEventListener(name, cb) { listeners["button:" + name] = cb; },
-    removeAttribute(name) { delete this[name]; }
+    addEventListener(name, cb) { listeners["button:" + name] = cb; }
   };
   const clock = { textContent: "" };
   const notice = { textContent: "" };
   const board = { replaceChildren() {} };
   const elements = {
     refresh: button, clock, notice, board,
-    "auto-label": { textContent: "" },
-    "auto-state": { classList: { add() {}, remove() {} } },
+    "refresh-label": { textContent: "Actualiser" },
     "last-updated": { textContent: "" }
   };
   const document = {
@@ -81,7 +79,7 @@ async function createPage(config = {}) {
     timestamp = end;
     await Promise.resolve();
   }
-  return {button, document, notice, advance,
+  return {button, document, notice, refreshLabel: elements["refresh-label"], advance,
     intervals: () => [...scheduled.values()].filter(task => task.interval).map(task => task.interval),
     click: () => listeners["button:click"](),
     visibilityChange: () => listeners["document:visibilitychange"]()};
@@ -93,8 +91,8 @@ test("après 15 minutes, suspension, bouton jaune et aucune reprise par visibili
   assert.equal(page.button.classList.contains("refresh-paused"), false);
   await page.advance(60_000);
   assert.equal(page.button.classList.contains("refresh-paused"), true);
-  assert.equal(page.button.textContent, "Reprendre l’actualisation");
-  assert.match(page.notice.textContent, /suspendue/);
+  assert.equal(page.refreshLabel.textContent, "Reprendre les horaires");
+  assert.equal(page.notice.textContent, "");
   page.document.hidden = true;
   page.visibilityChange();
   page.document.hidden = false;
@@ -110,7 +108,7 @@ test("un clic relance une fenêtre de 15 minutes, pas une simple visibilité", a
   assert.equal(page.button.classList.contains("refresh-paused"), true);
   page.click();
   assert.equal(page.button.classList.contains("refresh-paused"), false);
-  assert.equal(page.button.textContent, "Actualiser");
+  assert.equal(page.refreshLabel.textContent, "Actualiser");
   await page.advance(14 * 60_000);
   assert.equal(page.button.classList.contains("refresh-paused"), false);
   await page.advance(60_000);
@@ -132,8 +130,8 @@ test("durées Worker : rafraîchissement toutes les 60 s, suspension après 2 mi
   assert.equal(page.button.classList.contains("refresh-paused"), false);
   await page.advance(1_000);
   assert.equal(page.button.classList.contains("refresh-paused"), true);
-  assert.match(page.notice.textContent, /après 2 minutes/);
-  assert.match(page.button.title, /pendant 2 minutes/);
+  assert.equal(page.refreshLabel.textContent, "Reprendre les horaires");
+  assert.equal(page.notice.textContent, "");
   page.click();
   await page.advance(120_000);
   assert.equal(page.button.classList.contains("refresh-paused"), true);
@@ -146,8 +144,30 @@ test("sans variables, conserver 180 secondes et 15 minutes", async () => {
   assert.equal(page.button.classList.contains("refresh-paused"), true);
 });
 
-test("durée d'une minute utilise le libellé singulier", async () => {
+test("durée minimale configurable d'une minute : suspension après 60 secondes", async () => {
   const page = await createPage({ autoRefreshActiveMinutes: 1 });
   await page.advance(60_000);
-  assert.match(page.notice.textContent, /après 1 minute\./);
+  assert.equal(page.refreshLabel.textContent, "Reprendre les horaires");
+});
+
+test("le bandeau mobile est permanent et ne dépend plus du défilement", () => {
+  const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const mobileBar = css.slice(css.indexOf("/* Mobile : proportions et style du bandeau de main."));
+  assert.match(mobileBar, /@media \(max-width: 720px\)/);
+  assert.match(mobileBar, /\.header::after\s*\{[^}]*position: fixed/s);
+  assert.match(mobileBar, /#clock\s*\{[^}]*position: fixed/s);
+  assert.match(mobileBar, /#refresh\s*\{[^}]*position: fixed/s);
+  assert.match(mobileBar, /\.last-updated\s*\{[^}]*text-align: right/s);
+  assert.doesNotMatch(app, /IntersectionObserver|mobile-docked/);
+});
+
+test("le CTA est centré et le bandeau mobile conserve les proportions de main", () => {
+  const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+  assert.match(css, /#refresh\s*\{[^}]*justify-content: center;[^}]*text-align: center;/s);
+  const mobile = css.slice(css.indexOf("/* Mobile : proportions"));
+  assert.match(mobile, /height: calc\(66px \+ env\(safe-area-inset-bottom, 0px\)\)/);
+  assert.match(mobile, /#clock\s*\{[^}]*left: 16px;[^}]*font-size: 1\.15rem;/s);
+  assert.match(mobile, /#refresh\s*\{[^}]*right: 16px;[^}]*min-height: 44px;[^}]*padding: 9px 16px;/s);
+  assert.match(mobile, /\.last-updated\s*\{[^}]*text-align: right;/s);
 });

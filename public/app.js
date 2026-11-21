@@ -4,9 +4,8 @@ const board = document.getElementById("board");
 const notice = document.getElementById("notice");
 const clock = document.getElementById("clock");
 const refreshButton = document.getElementById("refresh");
+const refreshLabel = document.getElementById("refresh-label");
 const lastUpdated = document.getElementById("last-updated");
-const autoLabel = document.getElementById("auto-label");
-const autoState = document.getElementById("auto-state");
 const state = new Map();
 let groups = [];
 let polling = false;
@@ -17,12 +16,17 @@ let autoRefreshDeadline = 0;
 let autoRefreshPaused = false;
 let autoRefreshIntervalId = null;
 let autoRefreshTimeoutId = null;
-function activeDurationText() {
-  return autoRefreshActiveMinutes + (autoRefreshActiveMinutes === 1 ? " minute" : " minutes");
+function setRefreshLabel(label) {
+  refreshLabel.textContent = label;
 }
-function pausedMessage() {
-  return "Actualisation automatique suspendue après " + activeDurationText() +
-    ". Cliquez sur le bouton jaune pour la reprendre.";
+function updateFreshness() {
+  const times = [...state.values()].map(item => item.fetchedAt).filter(Boolean);
+  if (!times.length) {
+    lastUpdated.textContent = autoRefreshPaused ? "Horaires à actualiser" : "Horaires indisponibles";
+    return;
+  }
+  const latest = new Date(times.sort().at(-1));
+  lastUpdated.textContent = "Mis à jour à " + formatter.format(latest);
 }
 const formatter = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
 function el(tag, className, text) {
@@ -45,16 +49,11 @@ async function getJSON(path) {
 
 // La route /api/libre renvoie toutes les directions de la ligne à un quai.
 // La carte affiche uniquement les passages correspondant à sa destination.
-// Vue par arrêt : Courbevoie – Europe et Europe partagent un même lieu.
 // Les requêtes /api/libre restent indépendantes pour chaque ligne et quai.
-function sectionName(group) {
-  if (/\beurope\b/i.test(group.stop)) return "Europe";
-  return group.stop;
-}
 function renderBoard(configGroups) {
   const sections = new Map();
   for (const group of configGroups) {
-    const name = sectionName(group);
+    const name = group.stop;
     if (!sections.has(name)) sections.set(name, []);
     sections.get(name).push(group);
   }
@@ -66,17 +65,16 @@ function renderBoard(configGroups) {
   });
   for (const name of names) {
     const entries = sections.get(name);
+    // Accordéon natif : chaque arrêt peut être replié sans affecter les requêtes.
     const wrapper = el("details", "stop-group");
-    wrapper.open = true; // Déployé au premier chargement ; repliable au toucher.
-    const header = el("summary", "stop-group-header");
-    const heading = el("h2", "stop-group-title");
-    heading.append(el("span", "stop-symbol", "●"), document.createTextNode(name));
-    const count = entries.reduce((total, g) => total + g.directions.length, 0);
-    const countText = el("span", "stop-group-count", count + (count > 1 ? " directions" : " direction"));
-    const chevron = el("span", "chevron", "⌄");
+    wrapper.open = true;
+    const toggle = el("summary", "stop-group-toggle");
+    toggle.setAttribute("aria-label", "Afficher ou masquer les horaires de " + name);
+    const heading = el("h2", "stop-group-title", name);
+    const chevron = el("span", "stop-group-chevron");
     chevron.setAttribute("aria-hidden", "true");
-    header.append(heading, countText, chevron);
-    wrapper.append(header);
+    toggle.append(heading, chevron);
+    wrapper.append(toggle);
     const content = el("div", "stop-group-content");
     for (const group of entries) renderGroup(group, content);
     wrapper.append(content);
@@ -92,18 +90,14 @@ function renderGroup(group, parent) {
     const top = el("div", "route-top");
     const lineBadge = el("span", "line", group.line);
     lineBadge.dataset.line = group.line;
-    const heading = el("h3", "destination", "Direction indisponible");
+    const heading = el("h3", "destination", direction.fallbackLabel || "Direction indisponible");
     top.append(lineBadge, heading);
     section.append(top);
 
-    // Deux lignes : chaque passage affiche SA destination PRIM et son temps.
     const rows = el("div", "passage-list");
     for (let index = 0; index < 2; index++) {
       const row = el("div", "passage-row");
-      row.append(
-        el("span", "passage-destination", "—"),
-        el("span", "time", "—")
-      );
+      row.append(el("span", "passage-destination", "—"), el("span", "time", "—"));
       rows.append(row);
     }
     section.append(rows);
@@ -121,8 +115,7 @@ function renderPassages(groupId) {
   for (const direction of group.directions) {
     const { heading, rows } = directions.get(direction.id);
     const selected = nextPassages(passages, direction.id);
-    // La direction est toujours issue du premier passage PRIM disponible.
-    heading.textContent = selected[0]?.directionName || "Direction indisponible";
+    heading.textContent = selected[0]?.directionName || direction.fallbackLabel || "Direction indisponible";
     const rowNodes = [...rows.children];
     for (let index = 0; index < rowNodes.length; index++) {
       const row = rowNodes[index];
@@ -130,9 +123,7 @@ function renderPassages(groupId) {
       const time = row.querySelector(".time");
       const passage = selected[index];
       if (!passage) {
-        name.textContent = index === 0
-          ? (error || (refsFor(group).length ? "Aucun prochain passage disponible" : "Identifiant PRIM non validé"))
-          : "Aucun autre passage";
+        name.textContent = index === 0 ? (error ? "Horaires indisponibles" : "Aucun prochain passage disponible") : "Aucun autre passage";
         time.textContent = "—";
         time.classList.add("time-unavailable");
         time.removeAttribute("title");
@@ -141,9 +132,10 @@ function renderPassages(groupId) {
       const at = new Date(passage.at);
       const mins = Math.max(0, Math.ceil((at.getTime() - Date.now()) / 60000));
       name.textContent = passage.destinationName || "Destination indisponible";
-      time.textContent = mins === 0 ? "À quai" : mins + " min";
+      const expired = at.getTime() < Date.now() - 90000;
+      time.textContent = expired ? "Horaire dépassé" : (mins === 0 ? "À quai" : mins + " min");
       time.title = "Passage estimé à " + formatter.format(at);
-      time.classList.remove("time-unavailable");
+      time.classList.toggle("time-unavailable", expired || autoRefreshPaused);
     }
   }
 }
@@ -186,15 +178,18 @@ async function refreshAll() {
   if (polling || document.hidden) return;
   polling = true;
   refreshButton.disabled = true;
+  setRefreshLabel("Actualisation…");
   try {
     const requests = new Map();
     await Promise.all(groups.map(g => refreshGroup(g.id, requests)));
     const fetchedTimes = [...state.values()].map(item => item.fetchedAt).filter(Boolean);
-    lastUpdated.textContent = fetchedTimes.length
-      ? "Données PRIM : " + formatter.format(new Date(fetchedTimes.sort().at(-1)))
-      : "Données PRIM indisponibles";
-    if (autoRefreshPaused) notice.textContent = pausedMessage();
-  } finally { refreshButton.disabled = false; polling = false; }
+    updateFreshness();
+    if (fetchedTimes.length) notice.textContent = "";
+  } finally {
+    refreshButton.disabled = false;
+    polling = false;
+    setRefreshLabel(autoRefreshPaused ? "Reprendre les horaires" : "Actualiser");
+  }
 }
 async function init() {
   clock.textContent = formatter.format(new Date());
@@ -211,14 +206,12 @@ async function init() {
     groups = config.groups;
     board.replaceChildren();
     renderBoard(groups);
-    notice.textContent = config.keyConfigured
-      ? ""
-      : "Clé PRIM absente : déployer le secret PRIM_API_KEY dans Cloudflare pour activer les horaires.";
+    notice.textContent = config.keyConfigured ? "" : "Horaires indisponibles";
     // La session démarre après lecture des durées runtime, pas avant /api/config.
     startAutomaticRefresh();
     await refreshAll();
   } catch (error) {
-    notice.textContent = "API non disponible : " + error.message + ". Déployer le Worker avec les assets.";
+    notice.textContent = "Impossible de charger les horaires";
     if (!autoRefreshDeadline) startAutomaticRefresh();
   }
 }
@@ -233,11 +226,9 @@ function suspendAutomaticRefresh() {
   autoRefreshIntervalId = null;
   autoRefreshTimeoutId = null;
   refreshButton.classList.add("refresh-paused");
-  autoState.classList.add("is-paused");
-  autoLabel.textContent = "En pause";
-  refreshButton.textContent = "Reprendre l’actualisation";
-  refreshButton.title = "Relancer les horaires et leur actualisation automatique pendant " + activeDurationText();
-  notice.textContent = pausedMessage();
+  setRefreshLabel("Reprendre les horaires");
+  notice.textContent = "";
+  updateFreshness();
   for (const id of state.keys()) renderPassages(id);
 }
 
@@ -263,10 +254,8 @@ function startAutomaticRefresh() {
   autoRefreshPaused = false;
   autoRefreshDeadline = Date.now() + autoRefreshActiveMinutes * 60 * 1000;
   refreshButton.classList.remove("refresh-paused");
-  autoState.classList.remove("is-paused");
-  autoLabel.textContent = "Auto · " + autoRefreshIntervalSeconds + " s";
-  refreshButton.textContent = "Actualiser";
-  refreshButton.removeAttribute("title");
+  setRefreshLabel("Actualiser");
+  updateFreshness();
   clearInterval(autoRefreshIntervalId);
   autoRefreshIntervalId = setInterval(() => {
     if (checkAutoRefreshDeadline() && !document.hidden) refreshAll();
@@ -285,6 +274,7 @@ refreshButton.addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && checkAutoRefreshDeadline()) refreshAll();
 });
+// Actualiser les temps affichés et l’horloge sans nouvelle requête réseau.
 setInterval(() => {
   clock.textContent = formatter.format(new Date());
   for (const id of state.keys()) renderPassages(id);

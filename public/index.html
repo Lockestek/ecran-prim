@@ -11,21 +11,14 @@
 <body>
   <main class="shell">
     <header class="header">
-      <div>
-        <p class="eyebrow">Île-de-France · Bus</p>
-        <h1>Mes prochains passages</h1>
-      </div>
+      <h1 id="clock" aria-label="Heure actuelle">--:--</h1>
       <div class="controls">
-        <span id="clock" aria-label="Heure actuelle"></span>
-        <button id="refresh" type="button">Actualiser</button>
+        <button id="refresh" type="button"><span id="refresh-label">Actualiser</span></button>
+        <p id="last-updated" class="last-updated" aria-live="polite"></p>
       </div>
     </header>
-    <div class="refresh-info" aria-live="polite">
-      <span class="auto-state" id="auto-state"><span class="auto-dot" aria-hidden="true"></span><span id="auto-label">Auto · 180 s</span></span>
-      <span id="last-updated">En attente des données PRIM</span>
-    </div>
-    <p class="notice" id="notice" role="status">Chargement de la configuration…</p>
     <section id="board" class="board" aria-label="Horaires des bus"></section>
+    <p id="notice" class="notice" role="status" aria-live="polite"></p>
   </main>
 </body>
 </html>
