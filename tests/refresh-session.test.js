@@ -12,6 +12,8 @@ async function createPage(config = {}) {
   const scheduled = new Map();
   const listeners = {};
   const classes = new Set();
+  const headerClasses = new Set();
+  let onIntersection = null;
   const button = {
     textContent: "Actualiser", disabled: false, title: "",
     setAttribute(name, value) { this[name] = value; },
@@ -26,8 +28,12 @@ async function createPage(config = {}) {
   const clock = { textContent: "" };
   const notice = { textContent: "" };
   const board = { replaceChildren() {} };
+  const header = { classList: { toggle(name, active) {
+    if (active) headerClasses.add(name);
+    else headerClasses.delete(name);
+  } } };
   const elements = {
-    refresh: button, clock, notice, board,
+    refresh: button, clock, notice, board, "page-header": header,
     "refresh-label": { textContent: "Actualiser" },
     "refresh-icon": { textContent: "↻" },
     "last-updated": { textContent: "" }
@@ -56,6 +62,7 @@ async function createPage(config = {}) {
   // Les imports ES modules sont simulés par injection dans la VM du navigateur.
   runInNewContext(source.slice(source.indexOf("\n") + 1), {
     document, Date: MockDate, Intl, Map, Set, JSON, Promise,
+    IntersectionObserver: class { constructor(callback) { onIntersection = callback; } observe() {} },
     passagesFromLibre, nextPassages,
     setInterval, clearInterval, setTimeout, clearTimeout,
     fetch: async () => ({ ok: true, json: async () => ({
@@ -83,6 +90,8 @@ async function createPage(config = {}) {
     await Promise.resolve();
   }
   return {button, document, notice, refreshLabel: elements["refresh-label"], advance,
+    headerDocked: () => headerClasses.has("mobile-docked"),
+    intersection: (isIntersecting, top) => onIntersection([{ isIntersecting, boundingClientRect: { top } }]),
     intervals: () => [...scheduled.values()].filter(task => task.interval).map(task => task.interval),
     click: () => listeners["button:click"](),
     visibilityChange: () => listeners["document:visibilitychange"]()};
@@ -152,4 +161,27 @@ test("durée d'une minute utilise le libellé singulier", async () => {
   const page = await createPage({ autoRefreshActiveMinutes: 1 });
   await page.advance(60_000);
   assert.equal(page.refreshLabel.textContent, "Reprendre les horaires");
+});
+
+test("le dock mobile apparaît uniquement lorsque l'en-tête sort par le haut", async () => {
+  const page = await createPage();
+  assert.equal(page.headerDocked(), false);
+  page.intersection(false, 200); // En-tête encore en dessous : pas de dock.
+  assert.equal(page.headerDocked(), false);
+  page.intersection(false, -80); // En-tête parti au-dessus du viewport.
+  assert.equal(page.headerDocked(), true);
+  page.intersection(true, 0); // Retour en haut : disparition du bandeau.
+  assert.equal(page.headerDocked(), false);
+});
+
+test("le dock partage le même bouton et son état de suspension", async () => {
+  const page = await createPage();
+  page.intersection(false, -80);
+  await page.advance(15 * 60_000);
+  assert.equal(page.headerDocked(), true);
+  assert.equal(page.button.classList.contains("refresh-paused"), true);
+  assert.equal(page.refreshLabel.textContent, "Reprendre les horaires");
+  page.click();
+  assert.equal(page.headerDocked(), true);
+  assert.equal(page.button.classList.contains("refresh-paused"), false);
 });
