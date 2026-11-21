@@ -5,8 +5,8 @@ const notice = document.getElementById("notice");
 const clock = document.getElementById("clock");
 const refreshButton = document.getElementById("refresh");
 const refreshLabel = document.getElementById("refresh-label");
-const refreshIcon = document.getElementById("refresh-icon");
 const lastUpdated = document.getElementById("last-updated");
+const pageHeader = document.getElementById("page-header");
 const state = new Map();
 let groups = [];
 let polling = false;
@@ -20,7 +20,6 @@ let autoRefreshTimeoutId = null;
 function setRefreshLabel(label) {
   refreshLabel.textContent = label;
   refreshButton.setAttribute("aria-label", label);
-  refreshIcon.textContent = autoRefreshPaused ? "▶" : "↻";
 }
 function updateFreshness() {
   const times = [...state.values()].map(item => item.fetchedAt).filter(Boolean);
@@ -284,6 +283,18 @@ refreshButton.addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && checkAutoRefreshDeadline()) refreshAll();
 });
+// Le bandeau mobile réutilise l'horloge et le même bouton : pas de doublon
+// et aucun impact sur les requêtes ou sur l'état de la session.
+function setupMobileDock() {
+  if (!pageHeader || typeof IntersectionObserver !== "function") return;
+  const observer = new IntersectionObserver(([entry]) => {
+    const aboveViewport = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+    pageHeader.classList.toggle("mobile-docked", aboveViewport);
+  }, { threshold: 0 });
+  observer.observe(pageHeader);
+}
+setupMobileDock();
+
 setInterval(() => {
   clock.textContent = formatter.format(new Date());
   for (const id of state.keys()) renderPassages(id);
