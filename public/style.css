@@ -60,6 +60,7 @@ button:disabled { opacity: .65; cursor: wait; }
    positionnés sans créer de doublons ni déplacer le texte de mise à jour. */
 @media (max-width: 720px) {
   .header {
+    --mobile-action-font-size: .88rem;
     display: block;
     min-height: 0;
     margin-bottom: 20px;
@@ -86,9 +87,11 @@ button:disabled { opacity: .65; cursor: wait; }
     position: fixed;
     z-index: 20;
     left: 14px;
-    bottom: calc(15px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(35px + env(safe-area-inset-bottom, 0px));
+    transform: translateY(50%);
     margin: 0;
-    font-size: clamp(2.3rem, 10vw, 3rem);
+    font-size: var(--mobile-action-font-size);
+    line-height: 1.2;
   }
   #refresh {
     position: fixed;
@@ -96,8 +99,9 @@ button:disabled { opacity: .65; cursor: wait; }
     right: 14px;
     bottom: calc(13px + env(safe-area-inset-bottom, 0px));
     max-width: calc(100vw - 125px);
+    font-size: var(--mobile-action-font-size);
   }
 }
 @media (max-width: 360px) {
-  #clock { font-size: 2.1rem; }
+  .header { --mobile-action-font-size: .82rem; }
 }
