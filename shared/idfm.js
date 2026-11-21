@@ -1,14 +1,6 @@
 import { plain, normalizeRef } from "./siri.js";
 
 const ODS_URL = "https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets";
-const STOP_FIELDS = {
-  "175-soljenitsyne": { town: "Puteaux", aliases: ["soljenitsyne"] },
-  "175-courbevoie-europe": { town: "Courbevoie", aliases: ["europe", "courbevoie europe"] },
-  "178-europe": { town: "Courbevoie", aliases: ["europe", "courbevoie europe"] },
-  "163-plaisance-clichy": { town: "La Garenne-Colombes", aliases: ["plaisance"] },
-  "163-plaisance-nanterre": { town: "La Garenne-Colombes", aliases: ["plaisance"] }
-};
-
 /** Public open-data endpoint (no PRIM secret). Offset pagination avoids missing stops. */
 export async function getRecords(dataset, where, fetcher = fetch) {
   const collected = [];
@@ -37,8 +29,8 @@ export async function getRecords(dataset, where, fetcher = fetch) {
  * Neither dataset specifies the operational direction. Never infer it.
  */
 export async function findOfficialStopCandidates(group, fetcher = fetch) {
-  const config = STOP_FIELDS[group.id];
-  if (!config) throw new Error("GROUPE_INCONNU");
+  const config = { town: group.town, aliases: group.aliases?.map(plain) };
+  if (!config.town || !config.aliases?.length) throw new Error("ARRET_SANS_RECHERCHE");
   const lineId = group.lineRef.match(/C[0-9]+/)?.[0];
   if (!lineId) throw new Error("LIGNE_SANS_IDENTIFIANT");
 
