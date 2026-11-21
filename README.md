@@ -2,6 +2,12 @@
 
 Écran de prochains passages des bus 163, 175 et 178, servi par un Cloudflare Worker.
 
+## Configuration des arrêts, lignes et cartes
+
+Pour **ajouter, supprimer ou modifier une ligne, un arrêt, un quai, une direction ou l'ordre d'affichage**, éditer uniquement `BOARD_CONFIG` dans [`shared/services.js`](shared/services.js) via GitHub. Le Worker transmet cette configuration à la page par `/api/config`. Voir [guide de configuration](docs/CONFIGURATION.md).
+
+La présentation par défaut reste : **2 passages, minutes restantes uniquement, nom de l'arrêt affiché**.
+
 ## Cinq cartes
 
 - 175 · Soljenitsyne → Les Bruyères : `IDFM:71427`
@@ -22,7 +28,7 @@ Les directions Plaisance sont confirmées par les réponses PRIM du 19 novembre 
 - `GET /api/diagnostics` : diagnostic technique de la connexion PRIM.
 - `GET /api/discover?group=175-soljenitsyne` : recherche de références IDFM.
 
-L'ancienne route `/api/test-ref` est renommée en `/api/libre` ; elle n'est plus exposée après déploiement. La page principale utilise uniquement `/api/libre`, filtre les terminus dans le navigateur, ignore les courses annulées, et affiche jusqu'à trois passages par carte. Elle utilise deux références de quais distinctes pour les deux sens de Plaisance.
+L'ancienne route `/api/test-ref` est renommée en `/api/libre` ; elle n'est plus exposée après déploiement. La page principale utilise uniquement `/api/libre`, filtre les terminus dans le navigateur, ignore les courses annulées, et affiche jusqu'à deux passages par direction (réglage configurable). Elle utilise deux références de quais distinctes pour les deux sens de Plaisance.
 
 La clé `PRIM_API_KEY` ne quitte jamais le Worker. Cache HTTP Worker de 120 s par défaut sur `/api/libre`. Par défaut, le navigateur actualise toutes les 180 s pendant 15 min au maximum ; le bouton jaune relance une nouvelle session. Ces trois paramètres sont pilotés par les variables runtime du Worker. L'API libre est publique : ajouter authentification ou limitation de débit pour protéger le quota PRIM.
 
