@@ -1,9 +1,9 @@
-// Références SIRI connues : indépendantes des groupes de cartes de l'écran.
-export const LINE_REFS = Object.freeze({
-  "163": "STIF:Line::C01185:",
-  "175": "STIF:Line::C01196:",
-  "178": "STIF:Line::C01199:"
-});
+import { BOARD_CONFIG } from "./services.js";
+
+// Une nouvelle ligne ne nécessite plus de modification dans ce module.
+export const LINE_REFS = Object.fromEntries(
+  Object.entries(BOARD_CONFIG.lines).map(([line, settings]) => [line, settings.lineRef])
+);
 
 function siriText(input) {
   if (typeof input === "string") return input;
