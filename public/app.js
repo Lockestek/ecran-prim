@@ -18,7 +18,6 @@ let autoRefreshIntervalId = null;
 let autoRefreshTimeoutId = null;
 function setRefreshLabel(label) {
   refreshLabel.textContent = label;
-  refreshButton.setAttribute("aria-label", label);
 }
 function updateFreshness() {
   const times = [...state.values()].map(item => item.fetchedAt).filter(Boolean);
@@ -50,16 +49,11 @@ async function getJSON(path) {
 
 // La route /api/libre renvoie toutes les directions de la ligne à un quai.
 // La carte affiche uniquement les passages correspondant à sa destination.
-// Vue par arrêt : Courbevoie – Europe et Europe partagent un même lieu.
 // Les requêtes /api/libre restent indépendantes pour chaque ligne et quai.
-function sectionName(group) {
-  if (/\beurope\b/i.test(group.stop)) return "Europe";
-  return group.stop;
-}
 function renderBoard(configGroups) {
   const sections = new Map();
   for (const group of configGroups) {
-    const name = sectionName(group);
+    const name = group.stop;
     if (!sections.has(name)) sections.set(name, []);
     sections.get(name).push(group);
   }
@@ -133,7 +127,6 @@ function renderPassages(groupId) {
         time.textContent = "—";
         time.classList.add("time-unavailable");
         time.removeAttribute("title");
-        row.classList.remove("passage-stale");
         continue;
       }
       const at = new Date(passage.at);
@@ -143,7 +136,6 @@ function renderPassages(groupId) {
       time.textContent = expired ? "Horaire dépassé" : (mins === 0 ? "À quai" : mins + " min");
       time.title = "Passage estimé à " + formatter.format(at);
       time.classList.toggle("time-unavailable", expired || autoRefreshPaused);
-      row.classList.toggle("passage-stale", expired || autoRefreshPaused);
     }
   }
 }
