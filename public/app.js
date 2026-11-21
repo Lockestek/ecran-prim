@@ -1,5 +1,12 @@
 import { passagesFromLibre, nextPassages } from "./libre-passages.js";
 
+// Réglages de présentation communs à toutes les cartes.
+const CARD_DISPLAY = {
+  timeDisplay: "minutes", // "minutes", "hour" ou "both"
+  passagesPerDirection: 2,
+  showStopName: true
+};
+
 const board = document.getElementById("board");
 const notice = document.getElementById("notice");
 const clock = document.getElementById("clock");
@@ -71,6 +78,7 @@ function renderBoard(configGroups) {
     const toggle = el("summary", "stop-group-toggle");
     toggle.setAttribute("aria-label", "Afficher ou masquer les horaires de " + name);
     const heading = el("h2", "stop-group-title", name);
+    heading.hidden = !CARD_DISPLAY.showStopName;
     const chevron = el("span", "stop-group-chevron");
     chevron.setAttribute("aria-hidden", "true");
     toggle.append(heading, chevron);
@@ -95,7 +103,7 @@ function renderGroup(group, parent) {
     section.append(top);
 
     const rows = el("div", "passage-list");
-    for (let index = 0; index < 2; index++) {
+    for (let index = 0; index < CARD_DISPLAY.passagesPerDirection; index++) {
       const row = el("div", "passage-row");
       row.append(el("span", "passage-destination", "—"), el("span", "time", "—"));
       rows.append(row);
@@ -114,7 +122,7 @@ function renderPassages(groupId) {
   const { passages, group, directions, error } = item;
   for (const direction of group.directions) {
     const { heading, rows } = directions.get(direction.id);
-    const selected = nextPassages(passages, direction.id);
+    const selected = nextPassages(passages, direction.id, CARD_DISPLAY.passagesPerDirection);
     heading.textContent = selected[0]?.directionName || direction.fallbackLabel || "Direction indisponible";
     const rowNodes = [...rows.children];
     for (let index = 0; index < rowNodes.length; index++) {
@@ -133,8 +141,11 @@ function renderPassages(groupId) {
       const mins = Math.max(0, Math.ceil((at.getTime() - Date.now()) / 60000));
       name.textContent = passage.destinationName || "Destination indisponible";
       const expired = at.getTime() < Date.now() - 90000;
-      time.textContent = expired ? "Horaire dépassé" : (mins === 0 ? "À quai" : mins + " min");
-      time.title = "Passage estimé à " + formatter.format(at);
+      const remaining = mins === 0 ? "À quai" : mins + " min";
+      time.textContent = expired ? "Horaire dépassé"
+        : CARD_DISPLAY.timeDisplay === "minutes" ? remaining
+        : CARD_DISPLAY.timeDisplay === "hour" ? formatter.format(at)
+        : remaining + " · " + formatter.format(at);
       time.classList.toggle("time-unavailable", expired || autoRefreshPaused);
     }
   }
