@@ -166,7 +166,7 @@ test("la reprise des horaires utilise toujours le même bouton, même sur mobile
 test("le bandeau mobile est permanent et ne dépend plus du défilement", () => {
   const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
   const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-  const mobileBar = css.slice(css.indexOf("/* Mobile : bandeau permanent."));
+  const mobileBar = css.slice(css.indexOf("/* Mobile : proportions et style du bandeau de main."));
   assert.match(mobileBar, /@media \(max-width: 720px\)/);
   assert.match(mobileBar, /\.header::after\s*\{[^}]*position: fixed/s);
   assert.match(mobileBar, /#clock\s*\{[^}]*position: fixed/s);
