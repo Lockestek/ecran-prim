@@ -13,6 +13,18 @@ test("le rendu conserve les arrêts et cartes dans l'ordre de configuration", ()
   assert.deepEqual(BOARD_CONFIG.display, {
     timeDisplay: "minutes", passagesPerDirection: 2, showStopName: true
   });
+  assert.deepEqual(BOARD_CONFIG.lines["163"].badge, { background: "#dc9600", color: "#000" });
+  for (const line of ["175", "178"]) {
+    assert.deepEqual(BOARD_CONFIG.lines[line].badge, { background: "#0055c8", color: "#fff" });
+  }
+});
+
+test("une ligne sans couleurs définies utilise les couleurs par défaut de la CSS", () => {
+  const config = structuredClone(BOARD_CONFIG);
+  config.lines["999"] = { lineRef: "STIF:Line::C09999:" };
+  config.stops[0].services[0].line = "999";
+  const [group] = groupsFromConfig(config);
+  assert.equal(group.badge, null);
 });
 
 test("ajouter, modifier et supprimer arrêts, lignes et directions ne demande que la configuration", () => {
