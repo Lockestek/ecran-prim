@@ -5,7 +5,7 @@
 ## Organisation
 
 - `display` : `timeDisplay: "minutes"`, `passagesPerDirection: 2`, `showStopName: true`. Options d'heure : `"hour"` ou `"both"`.
-- `lines` : clés des lignes affichables, `lineRef` SIRI officiel et, si nécessaire, couleurs du badge `badge: { background, color }`. Sans badge personnalisé : bleu comme les lignes 175/178 actuelles.
+- `lines` : clés des lignes affichables, `lineRef` SIRI officiel et couleurs du badge `badge: { background, color }`. Les trois lignes actuelles définissent explicitement leurs couleurs. Si `badge` est absent pour une nouvelle ligne, le badge utilise par défaut un **fond noir (`#000`) et un texte blanc (`#fff`)**.
 - `stops` : liste ordonnée des sections d'arrêt ; `id` unique, `name` affiché, `town` et `aliases` utilisés par la découverte Open Data.
 - `services` : une carte pour le couple arrêt/ligne/référence(s). `id` unique, `line` (présente dans `lines`), `refs` (références de quais validées), et `directions`.
 - `directions` : `id` unique dans la carte, `fallbackLabel` d'attente, `matches` pour sélectionner la direction à partir des informations SIRI. Les noms et destinations des passages continuent à provenir de PRIM.
