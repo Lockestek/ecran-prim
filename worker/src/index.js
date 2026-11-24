@@ -1,10 +1,8 @@
 import { BOARD_CONFIG, GROUPS } from "../../shared/services.js";
-import { normalizeRef, parsePassages } from "../../shared/siri.js";
-import { findOfficialStopCandidates } from "../../shared/idfm.js";
+import { normalizeRef } from "../../shared/siri.js";
 import { inspectStopMonitoring } from "../../shared/test-ref.js";
 
 const PRIM = "https://prim.iledefrance-mobilites.fr/marketplace";
-const allowed = new Set(GROUPS.map(g => g.id));
 
 // Valeurs des variables Cloudflare (chaînes) : validation stricte et repli sûr.
 function configuredInteger(value, fallback, minimum, maximum) {
@@ -105,19 +103,6 @@ export default {
           }, 200, 300);
         });
       }
-      if (url.pathname === "/api/discover") {
-        const group = GROUPS.find(g => g.id === url.searchParams.get("group"));
-        if (!group) return problem("GROUPE_INCONNU", 404);
-        return await cached(request, ctx, 21600, async () => {
-          const result = await findOfficialStopCandidates(group);
-          return json({
-            group: group.id, checkedAt: new Date().toISOString(),
-            source: "IDFM Open Data arrets-lignes + arrets",
-            ...result,
-            note: "Identifiants ArR issus du référentiel IDFM pour la ligne indiquée ; SENS NON CERTIFIE : vérifier les destinations via /api/passages avant d'enregistrer."
-          }, 200, 21600);
-        });
-      }
       // Diagnostic d'un quai quelconque, sans identifiant de groupe.
       // Clé PRIM conservée côté Worker ; TTL du cache configurable pour /api/libre.
       if (url.pathname === "/api/libre") {
@@ -141,20 +126,6 @@ export default {
             ref, fetchedAt: new Date().toISOString(),
             ...inspectStopMonitoring(payload, line)
           }, 200, ttl);
-        });
-      }
-      if (url.pathname === "/api/passages") {
-        const groupId = url.searchParams.get("group");
-        if (!allowed.has(groupId)) return problem("GROUPE_INCONNU", 404);
-        const ref = normalizeRef(url.searchParams.get("ref"));
-        if (!ref) return problem("REFERENCE_ARRET_INVALIDE", 400);
-        const group = GROUPS.find(g => g.id === groupId);
-        return await cached(request, ctx, 120, async () => {
-          const api = new URL(PRIM + "/stop-monitoring");
-          api.searchParams.set("MonitoringRef", ref);
-          const payload = await primFetch(api.toString(), env);
-          return json({ group: group.id, ref, fetchedAt: new Date().toISOString(),
-            passages: parsePassages(payload, group) }, 200, 120);
         });
       }
       return problem("ROUTE_INCONNUE", 404);
