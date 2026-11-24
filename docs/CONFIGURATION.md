@@ -6,7 +6,7 @@
 
 - `display` : `timeDisplay: "minutes"`, `passagesPerDirection: 2`, `showStopName: true`. Options d'heure : `"hour"` ou `"both"`.
 - `lines` : clés des lignes affichables, `lineRef` SIRI officiel et couleurs du badge `badge: { background, color }`. Les trois lignes actuelles définissent explicitement leurs couleurs. Si `badge` est absent pour une nouvelle ligne, le badge utilise par défaut un **fond noir (`#000`) et un texte blanc (`#fff`)**.
-- `stops` : liste ordonnée des sections d'arrêt ; `id` unique, `name` affiché, `town` et `aliases` utilisés par la découverte Open Data.
+- `stops` : liste ordonnée des sections d'arrêt ; `name` affiché. Les paramètres de découverte `id`, `town` et `aliases` ont été retirés.
 - `services` : une carte pour le couple arrêt/ligne/référence(s). `id` unique, `line` (présente dans `lines`), `refs` (références de quais validées), et `directions`.
 - `directions` : `id` unique dans la carte, `fallbackLabel` d'attente, `matches` pour sélectionner la direction à partir des informations SIRI. Les noms et destinations des passages continuent à provenir de PRIM.
 
@@ -24,8 +24,7 @@ Dans `BOARD_CONFIG.stops`, ajouter un élément (à l'endroit souhaité) :
 
 ```js
 {
-  id: "nouvel-arret", name: "Nouvel arrêt", town: "Paris",
-  aliases: ["nouvel arret"],
+  name: "Nouvel arrêt",
   services: [{
     id: "999-nouvel-arret", line: "999", refs: ["IDFM:99999"],
     directions: [
@@ -53,4 +52,4 @@ Tester les vrais couples ligne/quai avec `/api/libre?line=...&ref=...` et vérif
 
 Exécuter `npm test` puis contrôler `/api/config` et la page sur desktop/tablette/mobile. Une modification GitHub du fichier nécessite un nouveau déploiement du Worker pour être visible sur le domaine ; aucune interface d'administration n'est ajoutée. La configuration conserve le fonctionnement du cache et du rafraîchissement existants.
 
-**Note :** les endpoints historiques `/api/passages` et `/api/discover` restent alimentés par la même configuration ; la page publique continue d'interroger `/api/libre`.
+**Note :** `/api/passages` et `/api/discover` ont été supprimés. La page publique utilise `/api/libre` ; la recherche de références candidates reste possible directement dans le référentiel officiel IDFM (voir [STOP_MAPPING.md](STOP_MAPPING.md)).
