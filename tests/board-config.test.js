@@ -33,8 +33,7 @@ test("ajouter, modifier et supprimer arrêts, lignes et directions ne demande qu
     lineRef: "STIF:Line::C09999:", badge: { background: "#123456", color: "#fff" }
   };
   config.stops.unshift({
-    id: "nouvel-arret", name: "Nouvel arrêt", town: "Paris",
-    aliases: ["nouvel arret"],
+    name: "Nouvel arrêt",
     services: [{
       id: "999-nouvel-arret", line: "999", refs: ["IDFM:99999"],
       directions: [
@@ -43,8 +42,8 @@ test("ajouter, modifier et supprimer arrêts, lignes et directions ne demande qu
       ]
     }]
   });
-  config.stops = config.stops.filter(stop => stop.id !== "soljenitsyne");
-  config.stops.find(stop => stop.id === "europe").name = "Europe renommé";
+  config.stops = config.stops.filter(stop => stop.name !== "Soljenitsyne");
+  config.stops.find(stop => stop.name === "Europe").name = "Europe renommé";
   const groups = groupsFromConfig(config);
   assert.equal(groups.length, 5);
   assert.equal(groups[0].lineRef, "STIF:Line::C09999:");
