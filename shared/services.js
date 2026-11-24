@@ -15,8 +15,7 @@ export const BOARD_CONFIG = {
   // L'ordre des arrêts et des services ci-dessous est l'ordre affiché à l'écran.
   stops: [
     {
-      id: "europe", name: "Europe", town: "Courbevoie",
-      aliases: ["europe", "courbevoie europe"],
+      name: "Europe",
       services: [
         {
           id: "175-courbevoie-europe", line: "175", refs: ["IDFM:36863"],
@@ -29,8 +28,7 @@ export const BOARD_CONFIG = {
       ]
     },
     {
-      id: "plaisance", name: "Plaisance", town: "La Garenne-Colombes",
-      aliases: ["plaisance"],
+      name: "Plaisance",
       services: [
         {
           id: "163-plaisance-clichy", line: "163", refs: ["IDFM:483464"],
@@ -43,8 +41,7 @@ export const BOARD_CONFIG = {
       ]
     },
     {
-      id: "soljenitsyne", name: "Soljenitsyne", town: "Puteaux",
-      aliases: ["soljenitsyne"],
+      name: "Soljenitsyne",
       services: [
         {
           id: "175-soljenitsyne", line: "175", refs: ["IDFM:71427"],
@@ -55,7 +52,7 @@ export const BOARD_CONFIG = {
   ]
 };
 
-// Adaptation vers le format déjà consommé par le Worker et les filtres PRIM.
+// Adaptation vers les groupes utilisés par le Worker et le navigateur.
 export function groupsFromConfig(config) {
   const ids = new Set();
   return config.stops.flatMap(stop => stop.services.map(service => {
@@ -64,8 +61,7 @@ export function groupsFromConfig(config) {
     if (ids.has(service.id)) throw new Error("CARTE_DUPLIQUEE: " + service.id);
     ids.add(service.id);
     return {
-      ...service, stopId: stop.id, stop: stop.name,
-      town: stop.town, aliases: stop.aliases,
+      ...service, stop: stop.name,
       lineRef: line.lineRef, badge: line.badge || null
     };
   }));
