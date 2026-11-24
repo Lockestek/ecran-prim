@@ -164,24 +164,17 @@ test("cache /api/libre : TTL runtime, isolation des politiques et désactivation
   }
 });
 
-test("le TTL de /api/libre ne modifie pas celui de /api/passages", async () => {
+test("les endpoints supprimés retournent ROUTE_INCONNUE sans appeler PRIM", async () => {
   const previousFetch = globalThis.fetch;
-  const previousCaches = globalThis.caches;
-  globalThis.caches = { default: { match: async () => null, put: async () => {} } };
-  globalThis.fetch = async () => new Response(JSON.stringify(siri([])), { status: 200 });
+  globalThis.fetch = () => { throw new Error("PRIM ne doit pas être appelé"); };
   try {
-    const pending = [];
-    const response = await worker.fetch(
-      new Request("https://example.test/api/passages?group=175-soljenitsyne&ref=IDFM:71427"),
-      { PRIM_API_KEY: "test", LIBRE_CACHE_TTL_SECONDS: "600" },
-      { waitUntil: promise => pending.push(promise) }
-    );
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get("Cache-Control"), "public, max-age=120");
-    await Promise.all(pending);
+    for (const path of ["/api/passages?group=175-soljenitsyne&ref=IDFM:71427",
+                        "/api/discover?group=175-soljenitsyne"]) {
+      const response = await worker.fetch(new Request("https://example.test" + path), {}, {});
+      assert.equal(response.status, 404);
+      assert.equal((await response.json()).error, "ROUTE_INCONNUE");
+    }
   } finally {
     globalThis.fetch = previousFetch;
-    if (previousCaches === undefined) delete globalThis.caches;
-    else globalThis.caches = previousCaches;
   }
 });
