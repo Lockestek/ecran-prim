@@ -12,7 +12,7 @@
 | `163-plaisance-clichy` | 163 / `STIF:Line::C01185:` | Plaisance → Porte de Clichy | `IDFM:483464` | **Ligne + destination confirmées dans SIRI** ; emplacement physique à vérifier |
 | `163-plaisance-nanterre` | 163 / `STIF:Line::C01185:` | Plaisance → Nanterre – Préfecture RER | `IDFM:26967` | **Ligne + destination confirmées dans SIRI** ; emplacement physique à vérifier |
 
-**Nom d'arrêt :** `IDFM:36863` concerne l'arrêt **Europe** pour la ligne **175**. `175-courbevoie-europe` est seulement l'identifiant technique conservé dans le code ; le libellé d'affichage de `shared/services.js` reste à harmoniser séparément.
+**Nom d'arrêt :** `IDFM:36863` concerne l'arrêt **Europe** pour la ligne **175**. `175-courbevoie-europe` est seulement l'identifiant technique conservé dans le code ; le libellé d'affichage dans `shared/services.js` est déjà « Europe ».
 
 ### Correspondances opérationnelles validées : 163 Plaisance
 
@@ -89,15 +89,6 @@ Ouvrir le jeu de données [**Référentiel des arrêts : Arrêts**](https://data
 
 La sortie donne des **candidats de quais** et leurs coordonnées. **Elle ne suffit pas à attribuer les sens de circulation**. Un `arrid` peut être lié à une ligne sans que le terminus voulu soit desservi sur le quai examiné. Si plus de 100 résultats sont attendus, adapter la limite et la pagination de l'API.
 
-### Découverte par ligne déjà intégrée au Worker
-
-```text
-https://prim.14ffffff.com/api/discover?group=175-courbevoie-europe
-https://prim.14ffffff.com/api/discover?group=163-plaisance-clichy
-```
-
-Le Worker croise les datasets officiels [`arrets-lignes`](https://data.iledefrance-mobilites.fr/explore/dataset/arrets-lignes/) et [`arrets`](https://data.iledefrance-mobilites.fr/explore/dataset/arrets/) pour proposer des candidats appartenant à une ligne et situés dans une commune donnée. La réponse comprend `candidates`, `verifiedInPhysicalRegistry`, `directionStatus` et `diagnostics`. Lire `diagnostics.lineStopsReturned`, `diagnostics.inRequestedTown` et `diagnostics.matchedStopPoints` si `candidates` est vide ; **un résultat vide ne prouve pas l'invalidité d'un arrêt**. Le sens reste à contrôler avec les passages PRIM.
-
 ## 4. Validation PRIM : méthode `/api/libre`
 
 Forme générale :
@@ -131,7 +122,7 @@ Pour **chaque candidat de quai** :
 4. Refaire les observations lorsque la ligne circule et tenir compte de `fetchedAt` (cache de 120 secondes). Un `matchedVisits: 0` ne suffit pas à invalider le quai.
 5. Si possible, vérifier les coordonnées, le côté de rue, le panneau de ligne et le sens de circulation sur place.
 
-`/api/libre` ne demande **pas** de `group`. En revanche, `/api/passages?group=...&ref=...` impose un groupe connu : `GROUPE_INCONNU` décrit l'absence de ce groupe dans `shared/services.js`, **pas** une erreur d'identifiant de quai.
+`/api/libre` ne demande **pas** de `group`. Les anciens endpoints `/api/passages` et `/api/discover` sont supprimés.
 
 ## 5. Ajouter un arrêt à l'application
 
@@ -139,8 +130,8 @@ Pour **chaque candidat de quai** :
 2. Relever les `arrid` et coordonnées depuis `arrets` ; croiser `arrets-lignes` pour confirmer la desserte par la ligne.
 3. Tester chaque `STIF:StopPoint:Q:<arrid>:` via `/api/libre` et contrôler `LineRef`, destination et sens.
 4. Consigner dans ce tableau la référence retenue, la preuve SIRI et le niveau de confiance : **candidat / confirmé par SIRI / confirmé physiquement**.
-5. Ajouter le groupe dans `shared/services.js` avec `id` unique, `line`, `lineRef`, `stop`, `refs` et `directions[].matches`.
-6. Pour une nouvelle ligne, compléter `LINE_REFS` dans `shared/test-ref.js` et, pour `/api/discover`, la configuration de recherche dans `shared/idfm.js`.
+5. Ajouter l'arrêt et son service dans `BOARD_CONFIG.stops` de `shared/services.js` : `name`, `services[].id`, `line`, `refs`, `directions[].matches`.
+6. Pour une nouvelle ligne, ajouter son `lineRef` dans `BOARD_CONFIG.lines` du même fichier ; le diagnostic `/api/libre` récupère automatiquement la configuration.
 7. Exécuter `npm test`, vérifier `/api/config` et `/api/libre`, publier le Worker et contrôler la page desktop/mobile.
 
 Ne jamais renseigner une destination ou un quai inventé pour compléter un groupe : conserver la référence en **candidat** tant que le test PRIM n'a pas établi le lien ligne/sens.
@@ -150,4 +141,4 @@ Ne jamais renseigner une destination ou un quai inventé pour compléter un grou
 - [IDFM Open Data — Référentiel Arrêts](https://data.iledefrance-mobilites.fr/explore/dataset/arrets/)
 - [IDFM Open Data — Arrêts par ligne](https://data.iledefrance-mobilites.fr/explore/dataset/arrets-lignes/)
 - [PRIM — Identification des objets](https://prim.iledefrance-mobilites.fr/fr/aide-et-contact/documentation/prise-en-main-des-api/prise-en-main-des-api-prochains-passages/identification-des-objets)
-- [Configuration des cartes](../shared/services.js) · [Normalisation](../shared/siri.js) · [Inspection SIRI](../shared/test-ref.js) · [Découverte IDFM](../shared/idfm.js) · [Architecture](ARCHITECTURE.md)
+- [Configuration des cartes](../shared/services.js) · [Normalisation](../shared/siri.js) · [Inspection SIRI](../shared/test-ref.js) · [Architecture](ARCHITECTURE.md)
