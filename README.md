@@ -16,19 +16,17 @@ La présentation par défaut reste : **2 passages, minutes restantes uniquement,
 - 163 · Plaisance → Porte de Clichy : `IDFM:483464`
 - 163 · Plaisance → Nanterre – Préfecture RER : `IDFM:26967`
 
-Les cartes de la ligne 175 interrogent `/api/libre?line=175&ref=IDFM:71427` (Soljenitsyne → Les Bruyères) et `/api/libre?line=175&ref=IDFM:471433` (Courbevoie – Europe → Porte de Saint-Cloud).
+Les cartes de la ligne 175 interrogent `/api/libre?line=175&ref=IDFM:71427` (Soljenitsyne → Les Bruyères) et `/api/libre?line=175&ref=IDFM:36863` (Europe → Porte de Saint-Cloud).
 
 Les directions Plaisance sont confirmées par les réponses PRIM du 19 novembre 2026. La carte Porte de Clichy consulte `/api/libre?line=163&ref=IDFM:483464` et la carte Nanterre – Préfecture RER consulte `/api/libre?line=163&ref=IDFM:26967`. Le navigateur filtre les destinations en tenant compte des noms complets et abrégés (par exemple `Nant.pref. RER`). Aucun horaire n'est simulé.
 
 ## API
 
-- **`GET /api/libre?line=175&ref=IDFM:471433`** : interrogation libre par ligne/référence, sans groupe. Retourne `passages`, `destinations`, `observedLines`, `totalVisits`, `matchedVisits`.
-- **`GET /api/passages?group=175-courbevoie-europe&ref=IDFM:471433`** : ancien endpoint métier, conservé, filtrant ligne et sens selon `shared/services.js`.
+- **`GET /api/libre?line=175&ref=IDFM:36863`** : interrogation libre par ligne/référence, sans groupe. Retourne `passages`, `destinations`, `observedLines`, `totalVisits`, `matchedVisits`.
 - `GET /api/config` : configuration des cinq cartes et métadonnées.
 - `GET /api/diagnostics` : diagnostic technique de la connexion PRIM.
-- `GET /api/discover?group=175-soljenitsyne` : recherche de références IDFM.
 
-L'ancienne route `/api/test-ref` est renommée en `/api/libre` ; elle n'est plus exposée après déploiement. La page principale utilise uniquement `/api/libre`, filtre les terminus dans le navigateur, ignore les courses annulées, et affiche jusqu'à deux passages par direction (réglage configurable). Elle utilise deux références de quais distinctes pour les deux sens de Plaisance.
+Les routes `/api/passages` et `/api/discover` sont supprimées ; elles retournent désormais `404 ROUTE_INCONNUE` après déploiement. La page principale utilise uniquement `/api/libre`, filtre les terminus dans le navigateur, ignore les courses annulées, et affiche jusqu'à deux passages par direction (réglage configurable). Elle utilise deux références de quais distinctes pour les deux sens de Plaisance.
 
 La clé `PRIM_API_KEY` ne quitte jamais le Worker. Cache HTTP Worker de 120 s par défaut sur `/api/libre`. Par défaut, le navigateur actualise toutes les 180 s pendant 15 min au maximum ; le bouton jaune relance une nouvelle session. Ces trois paramètres sont pilotés par les variables runtime du Worker. L'API libre est publique : ajouter authentification ou limitation de débit pour protéger le quota PRIM.
 
