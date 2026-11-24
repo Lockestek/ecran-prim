@@ -10,9 +10,8 @@ Les éléments principaux sont :
 - `public/index.html`, `public/style.css`, `public/app.js` : interface et actualisation navigateur, fond sombre, cartes claires, mise en page mobile.
 - `shared/services.js` : définition des cinq cartes, références, lignes et filtres de destination.
 - `worker/src/index.js` : routage HTTP, cache Cloudflare, accès à PRIM et réponse JSON.
-- `shared/siri.js` : normalisation des références et filtrage des passages par groupe.
+- `shared/siri.js` : normalisation des références de quai.
 - `shared/test-ref.js` : inspection SIRI par ligne, sans groupe imposé.
-- `shared/idfm.js` : découverte des arrêts via l'Open Data officiel IDFM.
 
 ### Flux réellement implémenté
 
@@ -31,7 +30,7 @@ Navigateur
            ▼
     Navigateur : sélectionne la destination de chaque carte,
     élimine annulations et temps périmés, dédoublonne,
-    trie et affiche au plus trois prochains passages.
+    trie et affiche deux prochains passages par direction par défaut (valeur configurable).
 ```
 
 L'API amont est `https://prim.iledefrance-mobilites.fr/marketplace/stop-monitoring?MonitoringRef=...`. L'en-tête `apikey` n'est envoyé que du Worker vers PRIM. Le navigateur ne reçoit pas le secret.
@@ -68,25 +67,19 @@ Le navigateur filtre ensuite les sens en comparant `destinationDisplay`, `destin
 
 | Endpoint | Paramètres | Réponse / utilisation | Cache Worker |
 | --- | --- | --- | --- |
-| `/api/config` | aucun | `groups`, `refreshSeconds`, `autoRefreshActiveMinutes`, `libreCacheSeconds`, `keyConfigured` | aucun |
+| `/api/config` | aucun | `groups`, `display`, `refreshSeconds`, `autoRefreshActiveMinutes`, `libreCacheSeconds`, `keyConfigured` | aucun |
 | `/api/libre` | `line`, `ref` | Toutes les observations de la ligne pour le quai ; source de la page principale | `LIBRE_CACHE_TTL_SECONDS` (défaut 120 s) |
-| `/api/passages` | `group`, `ref` | Passages filtrés par groupe et destination côté Worker | 120 s |
-| `/api/discover` | `group` | Candidats IDFM issus de `arrets-lignes` et `arrets` ; sens à vérifier | 6 h |
 | `/api/diagnostics` | aucun | Statut de la connexion PRIM, validité SIRI et latence (référence sonde `STIF:StopPoint:Q:463158:`) | 5 min |
 
 Exemples :
 ```text
 https://prim.14ffffff.com/api/libre?line=175&ref=IDFM:36863
-https://prim.14ffffff.com/api/passages?group=163-plaisance-nanterre&ref=IDFM:26967
-https://prim.14ffffff.com/api/discover?group=163-plaisance-clichy
 https://prim.14ffffff.com/api/diagnostics
 ```
 
 `/api/libre` normalise la ligne (alphanumérique, 1 à 8 caractères) et la référence, puis met en cache la paire canonique `line/ref`. Sa réponse contient notamment `ref`, `fetchedAt`, `line`, `expectedLineRef`, `totalVisits`, `matchedVisits`, `observedLines`, `destinations`, `passages` (au plus 30) et `truncated`. Le filtrage de la **direction** reste assuré par le navigateur. La clé interne du cache `/api/libre` inclut `_cache_ttl`, pour isoler les anciennes entrées lorsque la durée change. Ce paramètre n'est pas transmis à PRIM.
 
 La normalisation accepte une référence `STIF:StopPoint:Q:<id>:`, `STIF:StopArea:SP:<id>:`, `IDFM:<id>`, `stop_point:IDFM:<id>` ou un identifiant numérique. Les formes `IDFM:<id>` sont converties en références de **quai candidates**, sans prouver qu'il s'agit d'un `arrid` physique.
-
-La découverte `/api/discover` est réservée aux groupes déclarés dans `shared/services.js` ; elle recoupe les correspondances de ligne du dataset `arrets-lignes` avec les entrées physiques de `arrets`. Lire `diagnostics.lineStopsReturned`, `diagnostics.inRequestedTown` et `diagnostics.matchedStopPoints` si `candidates` est vide : aucune réponse ne permet à elle seule de conclure qu'un quai n'existe pas.
 
 ## 4. Mapping actuellement configuré
 
@@ -98,7 +91,7 @@ La découverte `/api/discover` est réservée aux groupes déclarés dans `share
 | `163-plaisance-clichy` | 163 | Plaisance → Porte de Clichy | `IDFM:483464` |
 | `163-plaisance-nanterre` | 163 | Plaisance → Nanterre – Préfecture RER | `IDFM:26967` |
 
-**Nommage :** pour `IDFM:36863` (ligne 175), le nom d'arrêt à retenir est **Europe**, et non « Courbevoie – Europe ». L'identifiant technique du groupe reste `175-courbevoie-europe`. Le libellé `stop` de `shared/services.js` est encore « Courbevoie – Europe » : le présent correctif documentaire ne change pas le texte effectivement affiché par l'application.
+**Nommage :** pour `IDFM:36863` (ligne 175), le nom d'arrêt à retenir est **Europe**, et non « Courbevoie – Europe ». L'identifiant technique du groupe reste `175-courbevoie-europe`. Le nom d'arrêt affiché provient du champ `name: "Europe"` de `BOARD_CONFIG.stops`.
 
 Les deux correspondances de la **163 Plaisance** sont confirmées au niveau **ligne + destination SIRI**. Pour les trois autres groupes, l'attribution quai/sens et la nature physique de la référence restent à vérifier. Les détails et la méthode de validation se trouvent dans [STOP_MAPPING.md](STOP_MAPPING.md).
 
@@ -108,7 +101,7 @@ Les deux correspondances de la **163 Plaisance** sont confirmées au niveau **li
 - L'actualisation automatique a lieu toutes les **`AUTO_REFRESH_INTERVAL_SECONDS`** (180 s par défaut, 60–3600 s) tant que l'onglet est visible.
 - Elle s'arrête après **`AUTO_REFRESH_ACTIVE_MINUTES` minutes réelles** (15 min par défaut, 1–1440 min), même si l'onglet était masqué ; le bouton devient jaune (« Reprendre l'actualisation »).
 - Les trois paramètres sont lus dans `env` à l'exécution du Worker, validés et transmis par `/api/config` sans cache. La page initialise les minuteries après réception de la configuration.
-- Le cache de `/api/libre` est piloté par `LIBRE_CACHE_TTL_SECONDS` (120 s par défaut ; 0–3600 s). La valeur contrôle aussi bien `caches.default` que l'en-tête HTTP `Cache-Control`. Avec 0, le Worker ne lit ni n'écrit le cache. Les TTL des autres endpoints restent inchangés.
+- Le cache de `/api/libre` est piloté par `LIBRE_CACHE_TTL_SECONDS` (120 s par défaut ; 0–3600 s). La valeur contrôle aussi bien `caches.default` que l'en-tête HTTP `Cache-Control`. Avec 0, le Worker ne lit ni n'écrit le cache. Le cache du diagnostic `/api/diagnostics` reste indépendant.
 - Un clic sur le bouton jaune recharge les données et démarre une nouvelle période configurée. Un clic sur « Actualiser » durant la période active ne la prolonge pas.
 - Le retour à un onglet visible pendant la période active déclenche un rafraîchissement ; l'horloge et les comptes à rebours sont recalculés toutes les **15 s**, fuseau `Europe/Paris`.
 - `fetch(..., { cache: "no-store" })` côté navigateur n'invalide pas `caches.default` côté Worker. Le champ `fetchedAt` indique quand PRIM a réellement été interrogée ; les réponses réussies sont stockées jusqu'à leur TTL.
@@ -116,9 +109,9 @@ Les deux correspondances de la **163 Plaisance** sont confirmées au niveau **li
 
 ## 6. Sécurité et exploitation
 
-**En place dans le code :** clé PRIM côté serveur uniquement, normalisation des références, validation des lignes pour `/api/libre`, liste de groupes autorisés pour `/api/passages` et `/api/discover`, en-tête `X-Content-Type-Options: nosniff`, caches limitant les appels externes.
+**En place dans le code :** clé PRIM côté serveur uniquement, normalisation des références, validation des lignes pour `/api/libre`, en-tête `X-Content-Type-Options: nosniff`, caches limitant les appels externes.
 
-**À protéger :** les cinq routes `/api/*` sont accessibles publiquement dans le Worker de référence. Le dépôt ne contient pas d'authentification pour `/api/diagnostics` ou `/api/discover`, ni de contrôle de débit individuel. Pour réserver le diagnostic à l'administrateur, prévoir Cloudflare Access/WAF ou une authentification spécifique ; pour `/api/libre`, prévoir un plafonnement d'usage afin de préserver le quota PRIM. Une éventuelle règle de sécurité configurée directement dans le dashboard Cloudflare doit être vérifiée séparément.
+**À protéger :** les trois routes `/api/config`, `/api/libre` et `/api/diagnostics` sont accessibles publiquement dans le Worker de référence. Le dépôt ne contient pas d'authentification pour `/api/diagnostics`, ni de contrôle de débit individuel. Pour réserver le diagnostic à l'administrateur, prévoir Cloudflare Access/WAF ou une authentification spécifique ; pour `/api/libre`, prévoir un plafonnement d'usage afin de préserver le quota PRIM. Une éventuelle règle de sécurité configurée directement dans le dashboard Cloudflare doit être vérifiée séparément.
 
 ### Développement / publication
 
@@ -140,4 +133,4 @@ Après publication, contrôler `/api/config`, `/api/diagnostics`, chaque couple 
 
 ## 7. Fichiers de référence
 
-- [Worker](../worker/src/index.js) · [Services](../shared/services.js) · [SIRI](../shared/siri.js) · [Inspection libre](../shared/test-ref.js) · [Recherche IDFM](../shared/idfm.js) · [Client](../public/app.js) · [Wrangler](../wrangler.toml).
+- [Worker](../worker/src/index.js) · [Services](../shared/services.js) · [SIRI](../shared/siri.js) · [Inspection libre](../shared/test-ref.js) · [Client](../public/app.js) · [Wrangler](../wrangler.toml).
