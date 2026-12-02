@@ -5,17 +5,17 @@
 export const GROUPS = [
   {
     id: "175-soljenitsyne", line: "175", lineRef: "STIF:Line::C01196:",
-    stop: "Soljenitsyne", search: "Soljenitsyne", refs: ["IDFM:71427"],
+    stop: "Soljenitsyne", search: "Soljenitsyne", refs: ["IDFM:37781"],
     directions: [{ id: "bruyeres", fallbackLabel: "Les Bruyères", matches: ["bruyere"] }]
   },
   {
-    id: "175-courbevoie-europe", line: "175", lineRef: "STIF:Line::C01196:",
+    id: "175-europe", line: "175", lineRef: "STIF:Line::C01196:",
     stop: "Europe", search: "Courbevoie Europe", refs: ["IDFM:36863"],
     directions: [{ id: "saint-cloud", fallbackLabel: "Porte de Saint-Cloud", matches: ["porte de saint cloud", "porte de st cloud"] }]
   },
   {
     id: "178-europe", line: "178", lineRef: "STIF:Line::C01199:",
-    stop: "Europe", search: "Europe La Garenne Colombes", refs: ["IDFM:72120"],
+    stop: "Europe", search: "Europe", refs: ["IDFM:36863"],
     directions: [{ id: "defense", fallbackLabel: "La Défense", matches: ["la defense"] }]
   },
   {
