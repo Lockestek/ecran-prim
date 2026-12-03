@@ -18,11 +18,11 @@ export const BOARD_CONFIG = {
       name: "Europe",
       services: [
         {
-          id: "175-courbevoie-europe", line: "175", refs: ["IDFM:36863"],
+          line: "175", refs: ["IDFM:36863"],
           directions: [{ id: "saint-cloud", fallbackLabel: "Porte de Saint-Cloud", matches: ["porte de saint cloud", "porte de st cloud"] }]
         },
         {
-          id: "178-europe", line: "178", refs: ["IDFM:72120"],
+          line: "178", refs: ["IDFM:72120"],
           directions: [{ id: "defense", fallbackLabel: "La Défense", matches: ["la defense"] }]
         }
       ]
@@ -31,11 +31,11 @@ export const BOARD_CONFIG = {
       name: "Plaisance",
       services: [
         {
-          id: "163-plaisance-clichy", line: "163", refs: ["IDFM:483464"],
+          line: "163", refs: ["IDFM:483464"],
           directions: [{ id: "clichy", fallbackLabel: "Porte de Clichy", matches: ["porte de clichy"] }]
         },
         {
-          id: "163-plaisance-nanterre", line: "163", refs: ["IDFM:26967"],
+          line: "163", refs: ["IDFM:26967"],
           directions: [{ id: "nanterre", fallbackLabel: "Nanterre – Préfecture", matches: ["nanterre prefecture", "charlebourg"] }]
         }
       ]
@@ -44,7 +44,7 @@ export const BOARD_CONFIG = {
       name: "Soljenitsyne",
       services: [
         {
-          id: "175-soljenitsyne", line: "175", refs: ["IDFM:71427"],
+          line: "175", refs: ["IDFM:71427"],
           directions: [{ id: "bruyeres", fallbackLabel: "Les Bruyères", matches: ["bruyere"] }]
         }
       ]
@@ -54,12 +54,19 @@ export const BOARD_CONFIG = {
 
 // Adaptation vers les groupes utilisés par le Worker et le navigateur.
 export function groupsFromConfig(config) {
-  const ids = new Set();
+  const seen = new Set();
   return config.stops.flatMap(stop => stop.services.map(service => {
     const line = config.lines[service.line];
     if (!line?.lineRef) throw new Error("LIGNE_NON_CONFIGUREE: " + service.line);
-    if (ids.has(service.id)) throw new Error("CARTE_DUPLIQUEE: " + service.id);
-    ids.add(service.id);
+    const key = JSON.stringify([
+      service.line,
+      [...new Set(service.refs)].sort(),
+      service.directions
+        .map(direction => JSON.stringify([...new Set(direction.matches)].sort()))
+        .sort()
+    ]);
+    if (seen.has(key)) throw new Error("CARTE_DUPLIQUEE: " + key);
+    seen.add(key);
     return {
       ...service, stop: stop.name,
       lineRef: line.lineRef, badge: line.badge || null

@@ -8,8 +8,7 @@ const clock = document.getElementById("clock");
 const refreshButton = document.getElementById("refresh");
 const refreshLabel = document.getElementById("refresh-label");
 const lastUpdated = document.getElementById("last-updated");
-const state = new Map();
-let groups = [];
+const state = [];
 let polling = false;
 // La configuration est reçue du Worker via /api/config ; ces valeurs servent de repli.
 let autoRefreshIntervalSeconds = 180;
@@ -22,7 +21,7 @@ function setRefreshLabel(label) {
   refreshLabel.textContent = label;
 }
 function updateFreshness() {
-  const times = [...state.values()].map(item => item.fetchedAt).filter(Boolean);
+  const times = state.map(item => item.fetchedAt).filter(Boolean);
   if (!times.length) {
     lastUpdated.textContent = autoRefreshPaused ? "Horaires à actualiser" : "Horaires indisponibles";
     return;
@@ -107,11 +106,10 @@ function renderGroup(group, parent) {
   }
 
   parent.append(card);
-  state.set(group.id, { group, directions, fetchedAt: null, passages: [], error: null });
+  state.push({ group, directions, fetchedAt: null, passages: [], error: null });
 }
 
-function renderPassages(groupId) {
-  const item = state.get(groupId);
+function renderPassages(item) {
   const { passages, group, directions, error } = item;
   for (const direction of group.directions) {
     const { heading, rows } = directions.get(direction.id);
@@ -144,15 +142,13 @@ function renderPassages(groupId) {
   }
 }
 
-async function refreshGroup(id, requestCache) {
-  const item = state.get(id);
-  if (!item) return;
+async function refreshGroup(item, requestCache) {
   const refs = refsFor(item.group);
   item.error = null;
   if (!refs.length) {
     item.passages = [];
     item.fetchedAt = null;
-    renderPassages(id);
+    renderPassages(item);
     return;
   }
   const results = await Promise.allSettled(refs.map(ref => {
@@ -176,7 +172,7 @@ async function refreshGroup(id, requestCache) {
   item.passages = [...merged.values()];
   item.fetchedAt = good[0]?.fetchedAt || null;
   item.error = good.length ? (errors.length ? "Certaines références ont échoué : " + errors.join(", ") : null) : errors.join(", ");
-  renderPassages(id);
+  renderPassages(item);
 }
 async function refreshAll() {
   if (polling || document.hidden) return;
@@ -185,8 +181,8 @@ async function refreshAll() {
   setRefreshLabel("Actualisation…");
   try {
     const requests = new Map();
-    await Promise.all(groups.map(g => refreshGroup(g.id, requests)));
-    const fetchedTimes = [...state.values()].map(item => item.fetchedAt).filter(Boolean);
+    await Promise.all(state.map(item => refreshGroup(item, requests)));
+    const fetchedTimes = state.map(item => item.fetchedAt).filter(Boolean);
     updateFreshness();
     if (fetchedTimes.length) notice.textContent = "";
   } finally {
@@ -207,10 +203,10 @@ async function init() {
         config.autoRefreshActiveMinutes >= 1 && config.autoRefreshActiveMinutes <= 1440) {
       autoRefreshActiveMinutes = config.autoRefreshActiveMinutes;
     }
-    groups = config.groups;
     if (config.display) Object.assign(CARD_DISPLAY, config.display);
     board.replaceChildren();
-    renderBoard(groups);
+    state.length = 0;
+    renderBoard(config.groups);
     notice.textContent = config.keyConfigured ? "" : "Horaires indisponibles";
     // La session démarre après lecture des durées runtime, pas avant /api/config.
     startAutomaticRefresh();
@@ -234,7 +230,7 @@ function suspendAutomaticRefresh() {
   setRefreshLabel("Reprendre les horaires");
   notice.textContent = "";
   updateFreshness();
-  for (const id of state.keys()) renderPassages(id);
+  for (const item of state) renderPassages(item);
 }
 
 function checkAutoRefreshDeadline() {
@@ -266,7 +262,7 @@ function startAutomaticRefresh() {
     if (checkAutoRefreshDeadline() && !document.hidden) refreshAll();
   }, autoRefreshIntervalSeconds * 1000);
   scheduleAutomaticSuspension();
-  for (const id of state.keys()) renderPassages(id);
+  for (const item of state) renderPassages(item);
 }
 
 refreshButton.addEventListener("click", () => {
@@ -282,6 +278,6 @@ document.addEventListener("visibilitychange", () => {
 // Actualiser les temps affichés et l’horloge sans nouvelle requête réseau.
 setInterval(() => {
   clock.textContent = formatter.format(new Date());
-  for (const id of state.keys()) renderPassages(id);
+  for (const item of state) renderPassages(item);
 }, 15000);
 init();

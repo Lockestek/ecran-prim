@@ -7,12 +7,13 @@ import { passagesFromLibre, nextPassages } from "../public/libre-passages.js";
 
 function createNode(tag = "div") {
   return {
-    tag, children: [], textContent: "", className: "", dataset: {}, disabled: false,
+    tag, children: [], textContent: "", className: "", dataset: {}, style: {}, disabled: false,
     classList: { add() {}, remove() {}, toggle() {} },
     addEventListener() {}, removeAttribute() {}, setAttribute() {},
     append(...nodes) { this.children.push(...nodes); },
     prepend(...nodes) { this.children.unshift(...nodes); },
-    replaceChildren(...nodes) { this.children = [...nodes]; }
+    replaceChildren(...nodes) { this.children = [...nodes]; },
+    querySelector(selector) { return findByClass(this, selector.slice(1))[0] || null; }
   };
 }
 function findByClass(root, className) {
@@ -29,7 +30,8 @@ test("les cinq cartes lisent la destination affichée depuis /api/libre, pas la 
   const now = Date.now();
   const future = new Date(now + 600000).toISOString();
   const makeVisit = (destination, status = "onTime") => ({
-    destination, expectedDepartureTime: future, departureStatus: status
+    destination, destinationName: destination, directionName: destination,
+    expectedDepartureTime: future, departureStatus: status
   });
   const routes = [];
   const board = createNode();
@@ -105,18 +107,22 @@ test("les cinq cartes lisent la destination affichée depuis /api/libre, pas la 
   const urls175 = routes.filter(r => r.includes("line=175")).map(r => new URL(r, "https://test.invalid"));
   assert.deepEqual(urls175.map(u => u.searchParams.get("ref")).sort(), ["IDFM:36863", "IDFM:71427"]);
   assert.deepEqual(GROUPS.filter(g => g.line === "175").map(g => g.refs),
-    [["IDFM:71427"], ["IDFM:36863"]]);
+    [["IDFM:36863"], ["IDFM:71427"]]);
   const urls163 = routes.filter(r => r.includes("line=163")).map(r => new URL(r, "https://test.invalid"));
   assert.deepEqual(urls163.map(u => u.searchParams.get("ref")).sort(), ["IDFM:26967", "IDFM:483464"]);
   assert.deepEqual(GROUPS.filter(g => g.line === "163").map(g => g.refs),
     [["IDFM:483464"], ["IDFM:26967"]]);
 
-  // Les intitulés abrégés de PRIM doivent apparaître tels quels :
-  // jamais le libellé complet configuré pour reconnaître la direction.
+  // Le titre provient de directionName ; destinationName alimente les lignes.
+  // Les critères de filtrage ne sont pas substitués aux libellés PRIM.
   const headings = findByClass(board, "destination").map(node => node.textContent).sort();
   assert.deepEqual(headings,
-    ["Les Bruyères", "Pte de St-Cloud", "La Défense", "Pte de Clichy", "Nant.pref. RER"].sort());
+    ["Les Bruyères", "Porte de Saint-Cloud", "La Défense", "Porte de Clichy", "Nanterre - Préfecture RER"].sort());
   assert.ok(GROUPS.every(g => g.directions.every(d => d.fallbackLabel)));
+  const cards = findByClass(board, "route-card");
+  assert.deepEqual(cards.map(card => findByClass(card, "passage-destination")[0].textContent),
+    ["Porte de Saint-Cloud", "La Défense", "Porte de Clichy", "Nanterre - Préfecture <RER>", "Les Bruyères"]);
+  assert.ok(GROUPS.every(g => !Object.hasOwn(g, "id")));
   const times = findByClass(board, "time");
   assert.equal(times.filter(node => /min/.test(node.textContent)).length, 5, "les passages annulés sont exclus");
 });
