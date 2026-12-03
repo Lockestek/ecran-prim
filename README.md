@@ -10,13 +10,13 @@ La présentation par défaut reste : **2 passages, minutes restantes uniquement,
 
 ## Cinq cartes
 
-- 175 · Soljenitsyne → Les Bruyères : `IDFM:71427`
+- 175 · Soljenitsyne → Les Bruyères : `IDFM:37781`
 - 175 · Europe → Porte de Saint-Cloud : `IDFM:36863`
-- 178 · Europe → La Défense : `IDFM:72120`
+- 178 · Europe → La Défense : `IDFM:36863`
 - 163 · Plaisance → Porte de Clichy : `IDFM:483464`
 - 163 · Plaisance → Nanterre – Préfecture RER : `IDFM:26967`
 
-Les cartes de la ligne 175 interrogent `/api/libre?line=175&ref=IDFM:71427` (Soljenitsyne → Les Bruyères) et `/api/libre?line=175&ref=IDFM:36863` (Europe → Porte de Saint-Cloud).
+Les cartes de la ligne 175 interrogent `/api/libre?line=175&ref=IDFM:37781` (Soljenitsyne → Les Bruyères) et `/api/libre?line=175&ref=IDFM:36863` (Europe → Porte de Saint-Cloud). La carte 178 Europe → La Défense interroge `/api/libre?line=178&ref=IDFM:36863` : les deux lignes partagent la référence, mais les requêtes restent distinctes par couple ligne/référence.
 
 Les directions Plaisance sont confirmées par les réponses PRIM du 19 novembre 2026. La carte Porte de Clichy consulte `/api/libre?line=163&ref=IDFM:483464` et la carte Nanterre – Préfecture RER consulte `/api/libre?line=163&ref=IDFM:26967`. Le navigateur filtre les destinations en tenant compte des noms complets et abrégés (par exemple `Nant.pref. RER`). Aucun horaire n'est simulé.
 

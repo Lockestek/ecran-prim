@@ -1,18 +1,18 @@
 # Mapping des arrêts et recherche des références PRIM
 
-> **Référence :** configuration du dépôt `main`. Ne jamais confondre un identifiant **utilisé dans l'application**, une **destination confirmée dans SIRI** et un **quai confirmé physiquement**.
+> **Référence :** configuration de `BOARD_CONFIG` dans cette révision du dépôt. Ne jamais confondre un identifiant **utilisé dans l'application**, une **destination confirmée dans SIRI** et un **quai confirmé physiquement**.
 
 ## 1. Références configurées et niveau de validation
 
 | Ligne / `LineRef` | Arrêt et sens recherché | Référence configurée | Statut |
 | --- | --- | --- | --- |
-| 175 / `STIF:Line::C01196:` | Soljenitsyne → Les Bruyères | `IDFM:71427` | Configurée ; quai physique et sens à confirmer |
+| 175 / `STIF:Line::C01196:` | Soljenitsyne → Les Bruyères | `IDFM:37781` | Configurée ; quai physique et sens à confirmer |
 | 175 / `STIF:Line::C01196:` | Europe → Porte de Saint-Cloud | `IDFM:36863` | Configurée ; destination SIRI et quai à confirmer |
-| 178 / `STIF:Line::C01199:` | Europe → La Défense | `IDFM:72120` | Configurée ; nature quai/zone et sens à confirmer |
+| 178 / `STIF:Line::C01199:` | Europe → La Défense | `IDFM:36863` | Configurée ; nature quai/zone et sens à confirmer |
 | 163 / `STIF:Line::C01185:` | Plaisance → Porte de Clichy | `IDFM:483464` | **Ligne + destination confirmées dans SIRI** ; emplacement physique à vérifier |
 | 163 / `STIF:Line::C01185:` | Plaisance → Nanterre – Préfecture RER | `IDFM:26967` | **Ligne + destination confirmées dans SIRI** ; emplacement physique à vérifier |
 
-**Nom d'arrêt :** `IDFM:36863` concerne l'arrêt **Europe** pour la ligne **175**. Le libellé d'affichage dans `shared/services.js` est « Europe ».
+**Nom d'arrêt :** `IDFM:36863` concerne l'arrêt **Europe** pour les lignes **175 et 178** dans la configuration. Le libellé d'affichage dans `shared/services.js` est « Europe ».
 
 ### Correspondances opérationnelles validées : 163 Plaisance
 
@@ -28,7 +28,7 @@ Données utiles pour distinguer les deux quais physiques de Plaisance (coordonn�
 | `483464` | Plaisance, La Garenne-Colombes | `46448` | `48.90578579907791` | `2.2524765159223645` |
 | `26967` | Plaisance, La Garenne-Colombes | `46448` | `48.90575816493271` | `2.253813861559653` |
 
-La section d'interface « Europe » rapproche visuellement les cartes 175 et 178 ; **elle ne démontre pas qu'elles utilisent un quai identique**.
+Les cartes 175 et 178 de la section « Europe » utilisent désormais la même référence PRIM `IDFM:36863`. Cette configuration ne constitue pas à elle seule une confirmation du quai physique ni des deux sens de circulation ; vérifier chaque couple ligne/référence séparément dans SIRI.
 
 ## 2. Reconnaître les bons identifiants
 
@@ -99,13 +99,13 @@ https://prim.14ffffff.com/api/libre?line=<numéro>&ref=STIF:StopPoint:Q:<arrid>:
 Requêtes correspondant aux **cinq configurations actuellement utilisées** :
 ```text
 175 · Soljenitsyne → Les Bruyères
-https://prim.14ffffff.com/api/libre?line=175&ref=IDFM:71427
+https://prim.14ffffff.com/api/libre?line=175&ref=IDFM:37781
 
 175 · Europe → Porte de Saint-Cloud
 https://prim.14ffffff.com/api/libre?line=175&ref=IDFM:36863
 
 178 · Europe → La Défense
-https://prim.14ffffff.com/api/libre?line=178&ref=IDFM:72120
+https://prim.14ffffff.com/api/libre?line=178&ref=IDFM:36863
 
 163 · Plaisance → Porte de Clichy
 https://prim.14ffffff.com/api/libre?line=163&ref=IDFM:483464
