@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { GROUPS } from "../shared/services.js";
 import { normalizeRef } from "../shared/siri.js";
 
-const endpoint = "https://prim.14ffffff.com/api/libre";
+const baseUrl = process.env.WORKER_BASE_URL;
+assert.ok(baseUrl && /^https:\/\/[a-f0-9]{8}-ecran-prim\.helloscript\.workers\.dev\/?$/.test(baseUrl),
+  "WORKER_BASE_URL doit être une URL Preview immuable autorisée");
+const endpoint = new URL("/api/libre", baseUrl);
+console.log("Worker testé : " + endpoint.origin);
 const clientId = process.env.CF_ACCESS_CLIENT_ID;
 const clientSecret = process.env.CF_ACCESS_CLIENT_SECRET;
 assert.ok(clientId && clientSecret, "Configurer CF_ACCESS_CLIENT_ID et CF_ACCESS_CLIENT_SECRET avant les tests API.");
