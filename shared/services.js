@@ -22,7 +22,7 @@ export const BOARD_CONFIG = {
           directions: [{ id: "saint-cloud", fallbackLabel: "Porte de Saint-Cloud", matches: ["porte de saint cloud", "porte de st cloud"] }]
         },
         {
-          line: "178", refs: ["IDFM:72120"],
+          line: "178", refs: ["IDFM:36863"],
           directions: [{ id: "defense", fallbackLabel: "La Défense", matches: ["la defense"] }]
         }
       ]
@@ -44,7 +44,7 @@ export const BOARD_CONFIG = {
       name: "Soljenitsyne",
       services: [
         {
-          line: "175", refs: ["IDFM:71427"],
+          line: "175", refs: ["IDFM:37781"],
           directions: [{ id: "bruyeres", fallbackLabel: "Les Bruyères", matches: ["bruyere"] }]
         }
       ]
