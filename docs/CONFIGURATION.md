@@ -50,7 +50,7 @@ Dans `BOARD_CONFIG.stops`, ajouter un élément (à l'endroit souhaité) :
 
 Tester les vrais couples ligne/quai avec `/api/libre?line=...&ref=...` et vérifier `directionName`, `destinationDisplay`, `destinationName` ainsi que `LineRef`. Le référentiel IDFM fournit des candidats, mais ne valide pas le sens à lui seul. Voir [STOP_MAPPING.md](STOP_MAPPING.md).
 
-La CI GitHub exécute `npm test` pour valider uniquement la syntaxe et la cohérence structurelle de toutes les cartes, hors ligne. Elle ne réalise aucun appel API et ne nécessite aucun secret. La validation automatique des couples ligne/référence est reportée ; vérifier ces couples manuellement via `/api/libre`.
+La CI exécute `npm test` pour valider la syntaxe et la cohérence de `BOARD_CONFIG`, puis `npm run test:api` pour les PR internes au dépôt, les pushes sur `main` et les déclenchements manuels. Les tests API interrogent `https://prim.14ffffff.com/api/libre` une fois par couple ligne/référence distinct, avec un Service Token Cloudflare Access transmis via les secrets GitHub `CF_ACCESS_CLIENT_ID` et `CF_ACCESS_CLIENT_SECRET`. Une réponse HTTP 200 avec JSON conforme et sans erreur est requise ; zéro passage est accepté. Les PR de forks et celles déclenchées par Dependabot exécutent uniquement la validation syntaxique. Hors CI, `npm test` reste sans réseau ; pour `npm run test:api`, fournir les deux variables d'environnement sans les enregistrer dans Git.
 
 Exécuter `npm test` puis contrôler `/api/config` et la page sur desktop/tablette/mobile. Une modification GitHub du fichier nécessite un nouveau déploiement du Worker pour être visible sur le domaine ; aucune interface d'administration n'est ajoutée. La configuration conserve le fonctionnement du cache et du rafraîchissement existants.
 

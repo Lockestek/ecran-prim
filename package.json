@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node --test tests/cards.test.js"
+    "test": "node --test tests/cards.test.js",
+    "test:api": "node --test tests/cards-api.test.js"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

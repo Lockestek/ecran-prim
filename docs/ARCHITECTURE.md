@@ -132,7 +132,7 @@ npx wrangler secret put PRIM_API_KEY
 npm run deploy
 ```
 
-La CI se limite à la syntaxe et à la cohérence structurelle de `BOARD_CONFIG`, hors ligne. Aucun appel à `/api/libre` ou PRIM n'est effectué. La validation automatique des couples ligne/référence est reportée ; la CI ne constitue pas un test de non-régression du frontend ou du Worker.
+La CI exécute `npm test` pour valider la syntaxe et la cohérence de `BOARD_CONFIG`, puis `npm run test:api` pour les PR internes au dépôt, les pushes sur `main` et les déclenchements manuels. Les tests API interrogent `https://prim.14ffffff.com/api/libre` une fois par couple ligne/référence distinct, avec un Service Token Cloudflare Access transmis via les secrets GitHub `CF_ACCESS_CLIENT_ID` et `CF_ACCESS_CLIENT_SECRET`. Une réponse HTTP 200 avec JSON conforme et sans erreur est requise ; zéro passage est accepté. Les PR de forks et celles déclenchées par Dependabot exécutent uniquement la validation syntaxique. Hors CI, `npm test` reste sans réseau ; pour `npm run test:api`, fournir les deux variables d'environnement sans les enregistrer dans Git. Ce contrôle ne valide pas à lui seul la desserte physique, les destinations ou les régressions du frontend et du Worker.
 
 Après publication, contrôler `/api/config`, `/api/diagnostics`, chaque couple ligne/ref et le rendu des cinq cartes sur ordinateur et mobile. Pour ajouter une ligne ou un arrêt, suivre [STOP_MAPPING.md](STOP_MAPPING.md).
 
