@@ -50,6 +50,8 @@ Dans `BOARD_CONFIG.stops`, ajouter un élément (à l'endroit souhaité) :
 
 Tester les vrais couples ligne/quai avec `/api/libre?line=...&ref=...` et vérifier `directionName`, `destinationDisplay`, `destinationName` ainsi que `LineRef`. Le référentiel IDFM fournit des candidats, mais ne valide pas le sens à lui seul. Voir [STOP_MAPPING.md](STOP_MAPPING.md).
 
+La CI GitHub exécute `npm test` : validation syntaxique et structurelle de toutes les cartes, puis un appel réel à `https://prim.14ffffff.com/api/libre` par couple ligne/référence distinct (aucun appel si la syntaxe échoue). HTTP 200 et réponse JSON conforme sont requis ; une liste de passages vide est acceptée. Ce contrôle ne valide pas à lui seul la desserte physique ou les critères de destination. Pour la syntaxe seule hors ligne : `node --test tests/cards.test.js`.
+
 Exécuter `npm test` puis contrôler `/api/config` et la page sur desktop/tablette/mobile. Une modification GitHub du fichier nécessite un nouveau déploiement du Worker pour être visible sur le domaine ; aucune interface d'administration n'est ajoutée. La configuration conserve le fonctionnement du cache et du rafraîchissement existants.
 
 **Note :** `/api/passages` et `/api/discover` ont été supprimés. La page publique utilise `/api/libre` ; la recherche de références candidates reste possible directement dans le référentiel officiel IDFM (voir [STOP_MAPPING.md](STOP_MAPPING.md)).
