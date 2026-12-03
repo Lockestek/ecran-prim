@@ -132,7 +132,7 @@ npx wrangler secret put PRIM_API_KEY
 npm run deploy
 ```
 
-La CI se limite à la validité de `BOARD_CONFIG` et à une interrogation réelle de `/api/libre` sur le domaine `prim.14ffffff.com` par couple ligne/référence distinct. Les réponses sans passage restent valides ; la CI ne constitue pas un test de non-régression du frontend ou du Worker.
+La CI se limite à la syntaxe et à la cohérence structurelle de `BOARD_CONFIG`, hors ligne. Aucun appel à `/api/libre` ou PRIM n'est effectué. La validation automatique des couples ligne/référence est reportée ; la CI ne constitue pas un test de non-régression du frontend ou du Worker.
 
 Après publication, contrôler `/api/config`, `/api/diagnostics`, chaque couple ligne/ref et le rendu des cinq cartes sur ordinateur et mobile. Pour ajouter une ligne ou un arrêt, suivre [STOP_MAPPING.md](STOP_MAPPING.md).
 

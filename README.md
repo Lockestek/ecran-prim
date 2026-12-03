@@ -46,7 +46,7 @@ Les trois variables doivent rester dans le dashboard plutôt que dans `[vars]` d
 
 ## Développement et déploiement
 
-`npm test` valide la syntaxe et la cohérence de `BOARD_CONFIG`, puis interroge réellement `https://prim.14ffffff.com/api/libre` une fois par couple ligne/référence distinct. Aucun secret PRIM n'est nécessaire dans la CI. Pour contrôler uniquement la syntaxe hors ligne : `node --test tests/cards.test.js`. Une réponse valide sans passage est acceptée ; une erreur HTTP, réseau ou JSON fait échouer la CI.
+`npm test` valide uniquement la syntaxe et la cohérence de `BOARD_CONFIG`, hors ligne. La CI n'interroge ni `/api/libre` ni PRIM et ne nécessite aucun secret. La validation automatique des couples ligne/référence est reportée ; les vérifications API restent manuelles.
 
 ```sh
 npm install
