@@ -1,91 +1,116 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BOARD_CONFIG, GROUPS, groupsFromConfig } from "../shared/services.js";
+import { normalizeRef } from "../shared/siri.js";
 import { LINE_REFS, inspectStopMonitoring } from "../shared/test-ref.js";
 
-test("le rendu conserve les arrêts et cartes dans l'ordre de configuration", () => {
-  assert.deepEqual(GROUPS.map(group => [group.stop, group.line]), [
-    ["Europe", "175"], ["Europe", "178"],
-    ["Plaisance", "163"], ["Plaisance", "163"],
-    ["Soljenitsyne", "175"]
-  ]);
-  assert.equal(GROUPS.length, 5);
-  assert.ok(GROUPS.every(group => !Object.hasOwn(group, "id")));
-  assert.ok(BOARD_CONFIG.stops.every(stop => stop.services.every(service => !Object.hasOwn(service, "id"))));
-  assert.deepEqual(BOARD_CONFIG.display, {
-    timeDisplay: "minutes", passagesPerDirection: 2, showStopName: true
-  });
-  assert.deepEqual(BOARD_CONFIG.lines["163"].badge, { background: "#dc9600", color: "#000" });
-  for (const line of ["175", "178"]) {
-    assert.deepEqual(BOARD_CONFIG.lines[line].badge, { background: "#0055c8", color: "#fff" });
-  }
-});
-
-test("une ligne sans couleurs définies utilise les couleurs par défaut de la CSS", () => {
-  const config = structuredClone(BOARD_CONFIG);
-  config.lines["999"] = { lineRef: "STIF:Line::C09999:" };
-  config.stops[0].services[0].line = "999";
-  const [group] = groupsFromConfig(config);
-  assert.equal(group.badge, null);
-});
-
-test("ajouter, modifier et supprimer arrêts, lignes et directions ne demande que la configuration", () => {
-  const config = structuredClone(BOARD_CONFIG);
-  config.lines["999"] = {
-    lineRef: "STIF:Line::C09999:", badge: { background: "#123456", color: "#fff" }
+function fixture() {
+  return {
+    lines: {
+      "901": { lineRef: "STIF:Line::C09001:", badge: { background: "#123456", color: "#fff" } },
+      "902": { lineRef: "STIF:Line::C09002:" }
+    },
+    stops: [
+      { name: "Alpha", services: [
+        { line: "901", refs: ["IDFM:10001"], directions: [
+          { id: "east", fallbackLabel: "Est", matches: ["est", "east"] },
+          { id: "west", fallbackLabel: "Ouest", matches: ["ouest"] }
+        ] },
+        { line: "902", refs: ["IDFM:10001"], directions: [
+          { id: "station", fallbackLabel: "Gare", matches: ["gare"] }
+        ] }
+      ] },
+      { name: "Beta", services: [
+        { line: "901", refs: ["IDFM:10002"], directions: [
+          { id: "north", fallbackLabel: "Nord", matches: ["nord"] }
+        ] }
+      ] }
+    ]
   };
-  config.stops.unshift({
-    name: "Nouvel arrêt",
-    services: [{
-      line: "999", refs: ["IDFM:99999"],
-      directions: [
-        { id: "centre", fallbackLabel: "Centre", matches: ["centre"] },
-        { id: "gare", fallbackLabel: "Gare", matches: ["gare"] }
-      ]
-    }]
-  });
-  config.stops = config.stops.filter(stop => stop.name !== "Soljenitsyne");
-  config.stops.find(stop => stop.name === "Europe").name = "Europe renommé";
+}
+
+test("les groupes suivent l'ordre de la configuration, sans ID de service", () => {
+  const config = fixture();
   const groups = groupsFromConfig(config);
-  assert.equal(groups.length, 5);
-  assert.equal(groups[0].lineRef, "STIF:Line::C09999:");
-  assert.equal(groups[0].directions.length, 2);
-  assert.deepEqual(groups[0].badge, { background: "#123456", color: "#fff" });
-  assert.equal(groups[1].stop, "Europe renommé");
-  assert.ok(groups.every(group => group.stop !== "Soljenitsyne"));
+  assert.deepEqual(groups.map(g => [g.stop, g.line]), [
+    ["Alpha", "901"], ["Alpha", "902"], ["Beta", "901"]
+  ]);
+  assert.deepEqual(groups[0].directions, config.stops[0].services[0].directions);
+  assert.equal(groups[0].lineRef, config.lines["901"].lineRef);
+  assert.deepEqual(groups[0].badge, config.lines["901"].badge);
+  assert.equal(groups[1].badge, null);
+  assert.ok(groups.every(g => !Object.hasOwn(g, "id")));
 });
 
-test("une carte ne peut pas utiliser une ligne absente", () => {
-  const missing = structuredClone(BOARD_CONFIG);
-  missing.stops[0].services[0].line = "404";
-  assert.throws(() => groupsFromConfig(missing), /LIGNE_NON_CONFIGUREE/);
+test("ajouter, retirer et réordonner des cartes ne nécessite que la configuration", () => {
+  const config = fixture();
+  const removed = config.stops.shift();
+  config.stops[0].name = "Beta renommé";
+  config.stops.push({ name: "Gamma", services: [removed.services[1]] });
+  assert.deepEqual(groupsFromConfig(config).map(g => [g.stop, g.line]), [
+    ["Beta renommé", "901"], ["Gamma", "902"]
+  ]);
 });
 
-test("une carte dupliquée est détectée par ligne, références et critères de direction", () => {
-  const config = structuredClone(BOARD_CONFIG);
+test("une ligne non déclarée est rejetée", () => {
+  const config = fixture();
+  config.stops[0].services[0].line = "404";
+  assert.throws(() => groupsFromConfig(config), /LIGNE_NON_CONFIGUREE/);
+});
+
+test("un doublon structurel est rejeté indépendamment de l'ordre et des ID de direction", () => {
+  const config = fixture();
   const service = config.stops[0].services[0];
-  service.refs.push("IDFM:99999");
-  service.directions.push({ id: "autre", matches: ["autre"] });
+  service.refs.push("IDFM:10003");
   const duplicate = structuredClone(service);
   duplicate.refs.reverse();
   duplicate.directions.reverse();
   duplicate.directions[1].matches.reverse();
-  duplicate.directions[1].id = "autre-id";
+  duplicate.directions[1].id = "other-id";
   config.stops[0].services.push(duplicate);
   assert.throws(() => groupsFromConfig(config), /CARTE_DUPLIQUEE/);
 });
 
-test("une même ligne et un même quai peuvent afficher des directions distinctes", () => {
-  const config = structuredClone(BOARD_CONFIG);
+test("une même ligne et un même quai peuvent afficher des directions différentes", () => {
+  const config = fixture();
   const service = structuredClone(config.stops[0].services[0]);
-  service.directions = [{ id: "autre", matches: ["autre"] }];
+  service.directions = [{ id: "other", matches: ["autre"] }];
   config.stops[0].services.push(service);
-  assert.equal(groupsFromConfig(config).length, 6);
+  assert.equal(groupsFromConfig(config).length, 4);
 });
 
-test("le diagnostic SIRI connaît les lignes configurées", () => {
-  assert.equal(LINE_REFS["175"], BOARD_CONFIG.lines["175"].lineRef);
-  assert.equal(LINE_REFS["163"], BOARD_CONFIG.lines["163"].lineRef);
-  const payload = { Siri: { ServiceDelivery: { StopMonitoringDelivery: [] } } };
-  assert.equal(inspectStopMonitoring(payload, "175").expectedLineRef, BOARD_CONFIG.lines["175"].lineRef);
+test("la configuration active est structurellement valide et reste librement modifiable", () => {
+  const { display, lines, stops } = BOARD_CONFIG;
+  assert.ok(["minutes", "hour", "both"].includes(display.timeDisplay));
+  assert.ok(Number.isInteger(display.passagesPerDirection) && display.passagesPerDirection > 0);
+  assert.equal(typeof display.showStopName, "boolean");
+  assert.deepEqual(GROUPS, groupsFromConfig(BOARD_CONFIG));
+  assert.equal(GROUPS.length, stops.reduce((n, stop) => n + stop.services.length, 0));
+  for (const stop of stops) {
+    assert.ok(typeof stop.name === "string" && stop.name.trim());
+    for (const service of stop.services) {
+      assert.ok(!Object.hasOwn(service, "id"));
+      assert.ok(lines[service.line]?.lineRef);
+      assert.ok(Array.isArray(service.refs) && service.refs.length > 0);
+      assert.ok(service.refs.every(ref => normalizeRef(ref)));
+      assert.ok(Array.isArray(service.directions) && service.directions.length > 0);
+      const ids = service.directions.map(d => d.id);
+      assert.ok(ids.every(id => typeof id === "string" && id.trim()));
+      assert.equal(new Set(ids).size, ids.length, "ID de direction uniques dans une carte");
+      for (const direction of service.directions) {
+        assert.ok(Array.isArray(direction.matches) && direction.matches.length > 0);
+        assert.ok(direction.matches.every(word => typeof word === "string" && word.trim()));
+      }
+    }
+  }
+});
+
+test("le parseur SIRI utilise les lignes déclarées, sans liste parallèle", () => {
+  assert.deepEqual(LINE_REFS, Object.fromEntries(
+    Object.entries(BOARD_CONFIG.lines).map(([line, settings]) => [line, settings.lineRef])
+  ));
+  for (const [line, ref] of Object.entries(LINE_REFS)) {
+    const payload = { Siri: { ServiceDelivery: { StopMonitoringDelivery: [] } } };
+    assert.equal(inspectStopMonitoring(payload, line).expectedLineRef, ref);
+  }
 });

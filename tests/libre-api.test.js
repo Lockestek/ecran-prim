@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inspectStopMonitoring } from "../shared/test-ref.js";
+import { inspectStopMonitoring, LINE_REFS } from "../shared/test-ref.js";
+import { normalizeRef } from "../shared/siri.js";
 import worker from "../worker/src/index.js";
 
+const [configuredLine, configuredRef] = Object.entries(LINE_REFS)[0] ?? ["TST901", null];
+const unknownLine = Array.from({length: 100}, (_, i) => "TST" + i).find(line => !Object.hasOwn(LINE_REFS, line));
+const otherRef = "STIF:Line::C99999:" === configuredRef ? "STIF:Line::C99998:" : "STIF:Line::C99999:";
 const at = "2026-11-19T22:00:00.000Z";
 const visit = (lineRef, destination, publishedLineName = null) => ({
   MonitoringRef: { value: "STIF:StopPoint:Q:471433:" },
@@ -17,12 +21,12 @@ const siri = (visits) => ({
   Siri: { ServiceDelivery: { StopMonitoringDelivery: [{ MonitoredStopVisit: visits }] } }
 });
 
-test("diagnostic 175 : récupère les directions sans groupe prédéfini", () => {
+test("inspection : récupère les directions sans groupe prédéfini", () => {
   const result = inspectStopMonitoring(siri([
-    visit("STIF:Line::C01196:", "Porte de Saint-Cloud"),
-    visit("STIF:Line::C01196:", "Les Bruyères"),
-    visit("STIF:Line::C01199:", "La Défense")
-  ]), "175");
+    visit(configuredRef || otherRef, "Porte de Saint-Cloud", configuredRef ? null : configuredLine),
+    visit(configuredRef || otherRef, "Les Bruyères", configuredRef ? null : configuredLine),
+    visit(otherRef, "La Défense", unknownLine)
+  ]), configuredLine);
   assert.equal(result.totalVisits, 3);
   assert.equal(result.matchedVisits, 2);
   assert.deepEqual(result.destinations, ["Porte de Saint-Cloud", "Les Bruyères"]);
@@ -33,23 +37,23 @@ test("diagnostic 175 : récupère les directions sans groupe prédéfini", () =>
 
 test("nom de ligne publié : permet de diagnostiquer des lignes non déclarées", () => {
   const result = inspectStopMonitoring(siri([
-    visit("IDFM:Line:other:", "Gare centrale", "N24")
-  ]), "N24");
+    visit("IDFM:Line:other:", "Gare centrale", unknownLine)
+  ]), unknownLine);
   assert.equal(result.expectedLineRef, null);
   assert.equal(result.matchedVisits, 1);
 });
 
 test("un quai sans passage est un résultat valide", () => {
-  const result = inspectStopMonitoring(siri([]), "175");
+  const result = inspectStopMonitoring(siri([]), configuredLine);
   assert.equal(result.matchedVisits, 0);
   assert.match(result.note, /ne prouve pas/);
 });
 
 test("refuse un contenu SIRI mal formé", () => {
-  assert.throws(() => inspectStopMonitoring({}, "175"), /FORMAT_SIRI_INVALIDE/);
+  assert.throws(() => inspectStopMonitoring({}, configuredLine), /FORMAT_SIRI_INVALIDE/);
   assert.throws(() => inspectStopMonitoring({
     Siri: { ServiceDelivery: { StopMonitoringDelivery: [{ MonitoredStopVisit: {} }] } }
-  }, "175"), /FORMAT_SIRI_INVALIDE/);
+  }, configuredLine), /FORMAT_SIRI_INVALIDE/);
 });
 
 test("route /api/libre : appel PRIM et filtrage sans group", async () => {
@@ -69,19 +73,19 @@ test("route /api/libre : appel PRIM et filtrage sans group", async () => {
     assert.equal(upstream.searchParams.get("MonitoringRef"), "STIF:StopPoint:Q:471433:");
     assert.equal(options.headers.apikey, "secret-unit-test");
     return new Response(JSON.stringify(siri([
-      visit("STIF:Line::C01196:", "Porte de Saint-Cloud"),
-      visit("STIF:Line::C01199:", "La Défense")
+      visit(configuredRef || otherRef, "Porte de Saint-Cloud", configuredRef ? null : configuredLine),
+      visit(otherRef, "La Défense", unknownLine)
     ])), {status: 200, headers: {"Content-Type": "application/json"}});
   };
   try {
     const response = await worker.fetch(
-      new Request("https://example.test/api/libre?line=175&ref=IDFM:471433"),
+      new Request("https://example.test/api/libre?line=" + encodeURIComponent(configuredLine) + "&ref=IDFM:471433"),
       {PRIM_API_KEY: "secret-unit-test"}, {waitUntil: p => pending.push(p)}
     );
     const data = await response.json();
     assert.equal(response.status, 200);
     assert.equal(data.ref, "STIF:StopPoint:Q:471433:");
-    assert.equal(data.line, "175");
+    assert.equal(data.line, configuredLine);
     assert.equal(data.matchedVisits, 1);
     assert.deepEqual(data.destinations, ["Porte de Saint-Cloud"]);
     assert.equal(data.passages.length, 1);
@@ -99,9 +103,9 @@ test("route /api/libre : appel PRIM et filtrage sans group", async () => {
 test("route /api/libre : validation de line et ref", async () => {
   const env = { PRIM_API_KEY: "any" };
   const ctx = {waitUntil() {}};
-  const a = await worker.fetch(new Request("https://example.test/api/libre?line=175&ref=javascript:alert(1)"), env, ctx);
+  const a = await worker.fetch(new Request("https://example.test/api/libre?line=" + encodeURIComponent(configuredLine) + "&ref=javascript:alert(1)"), env, ctx);
   const b = await worker.fetch(new Request("https://example.test/api/libre?ref=IDFM:471433"), env, ctx);
-  const c = await worker.fetch(new Request("https://example.test/api/libre?line=175&ref=IDFM:471433", {method:"POST"}), env, ctx);
+  const c = await worker.fetch(new Request("https://example.test/api/libre?line=" + encodeURIComponent(configuredLine) + "&ref=IDFM:471433", {method:"POST"}), env, ctx);
   assert.equal(a.status, 400);
   assert.equal((await a.json()).error, "REFERENCE_ARRET_INVALIDE");
   assert.equal(b.status, 400);
@@ -126,7 +130,7 @@ test("cache /api/libre : TTL runtime, isolation des politiques et désactivation
     primCalls++;
     return new Response(JSON.stringify(siri([])), { status: 200 });
   };
-  const url = "https://example.test/api/libre?line=175&ref=IDFM:471433";
+  const url = "https://example.test/api/libre?line=" + encodeURIComponent(configuredLine) + "&ref=IDFM:471433";
   async function read(ttl) {
     const pending = [];
     const response = await worker.fetch(
@@ -135,7 +139,7 @@ test("cache /api/libre : TTL runtime, isolation des politiques et désactivation
     );
     const body = await response.json();
     await Promise.all(pending);
-    assert.equal(body.line, "175");
+    assert.equal(body.line, configuredLine);
     return response;
   }
   try {
@@ -168,13 +172,88 @@ test("les endpoints supprimés retournent ROUTE_INCONNUE sans appeler PRIM", asy
   const previousFetch = globalThis.fetch;
   globalThis.fetch = () => { throw new Error("PRIM ne doit pas être appelé"); };
   try {
-    for (const path of ["/api/passages?group=175-soljenitsyne&ref=IDFM:71427",
-                        "/api/discover?group=175-soljenitsyne"]) {
+    for (const path of ["/api/passages?group=ancien&ref=IDFM:12345",
+                        "/api/discover?group=ancien"]) {
       const response = await worker.fetch(new Request("https://example.test" + path), {}, {});
       assert.equal(response.status, 404);
       assert.equal((await response.json()).error, "ROUTE_INCONNUE");
     }
   } finally {
     globalThis.fetch = previousFetch;
+  }
+});
+
+test("normalisation des références PRIM", () => {
+  const expected = "STIF:StopPoint:Q:12345:";
+  for (const ref of ["IDFM:12345", "stop_point:IDFM:12345", "12345", expected]) {
+    assert.equal(normalizeRef(ref), expected);
+  }
+  assert.equal(normalizeRef("STIF:StopArea:SP:4567:"), "STIF:StopArea:SP:4567:");
+  for (const ref of ["https://evil.test", "", null, "IDFM:abc"]) assert.equal(normalizeRef(ref), null);
+});
+
+test("cache : deux lignes au même quai sont isolées", async () => {
+  const previousFetch = globalThis.fetch, previousCaches = globalThis.caches;
+  const entries = new Map(), pending = [];
+  let calls = 0;
+  globalThis.caches = {default: {
+    match: async req => entries.get(req.url)?.clone() || null,
+    put: async (req, res) => entries.set(req.url, res.clone())
+  }};
+  globalThis.fetch = async () => {
+    calls++;
+    return new Response(JSON.stringify(siri([
+      visit(configuredRef || otherRef, "Est", configuredRef ? null : configuredLine),
+      visit(otherRef, "Gare", unknownLine)
+    ])));
+  };
+  try {
+    async function read(line) {
+      const res = await worker.fetch(new Request("https://example.test/api/libre?line=" + encodeURIComponent(line) + "&ref=IDFM:12345"),
+        {PRIM_API_KEY: "test"}, {waitUntil: p => pending.push(p)});
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      await Promise.all(pending);
+      return body.destinations;
+    }
+    assert.deepEqual(await read(configuredLine), ["Est"]);
+    assert.deepEqual(await read(unknownLine), ["Gare"]);
+    assert.deepEqual(await read(configuredLine), ["Est"]);
+    assert.equal(calls, 2);
+    assert.equal(entries.size, 2);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = previousCaches;
+  }
+});
+
+test("diagnostic : sonde, format SIRI, clé absente et refus PRIM", async () => {
+  const previousFetch = globalThis.fetch, previousCaches = globalThis.caches;
+  globalThis.caches = {default: {match: async () => null, put: async () => {}}};
+  let status = 200, calls = 0;
+  globalThis.fetch = async (url, options) => {
+    calls++;
+    assert.equal(new URL(url).searchParams.get("MonitoringRef"), "STIF:StopPoint:Q:463158:");
+    assert.equal(options.headers.apikey, "test-secret");
+    return new Response(JSON.stringify(siri([])), {status});
+  };
+  try {
+    const read = env => worker.fetch(new Request("https://example.test/api/diagnostics"), env, {waitUntil() {}});
+    assert.equal((await read({})).status, 503);
+    assert.equal(calls, 0);
+    const ok = await read({PRIM_API_KEY: "test-secret"});
+    assert.equal(ok.headers.get("Cache-Control"), "public, max-age=300");
+    const body = await ok.json();
+    assert.equal(body.primSiriResponseValid, true);
+    assert.doesNotMatch(JSON.stringify(body), /test-secret/);
+    status = 403;
+    const rejected = await (await read({PRIM_API_KEY: "test-secret"})).json();
+    assert.equal(rejected.primHttpStatus, 403);
+    assert.equal(rejected.primSiriResponseValid, false);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = previousCaches;
   }
 });

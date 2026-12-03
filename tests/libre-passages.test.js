@@ -5,7 +5,7 @@ import { passagesFromLibre, nextPassages } from "../public/libre-passages.js";
 const group = {
   line: "175",
   directions: [
-    { id: "saint-cloud", matches: ["porte de saint cloud", "porte de st cloud"] }
+    { id: "saint-cloud", matches: ["porte de saint cloud", "porte de st cloud", "pte de st cloud"] }
   ]
 };
 const now = Date.parse("2026-11-20T09:00:00.000Z");
@@ -47,9 +47,9 @@ test("only the first two upcoming passages are shown; cancelled and past ones ar
 
 test("abbreviated destinationDisplay filters direction but destinationName is displayed", () => {
   const result = { line: "175", passages: [
-    visit("Porte de Saint-Cloud", "Porte de Saint-Cloud", "Pte de St-Cloud", "2026-11-20T09:04:00Z")
+    visit("Autre libellé", "Terminus via Parc", "Pte de St-Cloud", "2026-11-20T09:04:00Z")
   ] };
-  assert.equal(passagesFromLibre(result, group, now)[0].destinationName, "Porte de Saint-Cloud");
+  assert.equal(passagesFromLibre(result, group, now)[0].destinationName, "Terminus via Parc");
 });
 
 test("missing destinationName falls back only to PRIM destinationDisplay", () => {
@@ -61,4 +61,29 @@ test("missing destinationName falls back only to PRIM destinationDisplay", () =>
 
 test("invalid format is rejected", () => {
   assert.throws(() => passagesFromLibre({ line: "163", passages: [] }, group, now), /FORMAT_LIBRE_INVALIDE/);
+});
+
+test("la limite est configurable et les directions restent séparées", () => {
+  const config = { ...group, directions: [...group.directions, {id: "other", matches: ["les bruyeres"]}] };
+  const result = {line: "175", passages: [
+    ...[1, 2, 3, 4].map(m => visit("Porte de Saint-Cloud", "A" + m, "", new Date(now + m * 60000).toISOString())),
+    visit("Les Bruyères", "B", "", new Date(now + 60000).toISOString())
+  ]};
+  const passages = passagesFromLibre(result, config, now);
+  assert.equal(nextPassages(passages, "saint-cloud", 3).length, 3);
+  assert.deepEqual(nextPassages(passages, "other", 3).map(p => p.destinationName), ["B"]);
+});
+
+test("horaires de repli, valeurs invalides et seuil des 90 secondes", () => {
+  const base = {directionName: "Porte de Saint-Cloud", destinationName: "A"};
+  const result = {line: "175", passages: [
+    {...base, expectedArrivalTime: new Date(now + 60000).toISOString()},
+    {...base, aimedDepartureTime: new Date(now + 120000).toISOString()},
+    {...base, expectedDepartureTime: "invalide"},
+    {...base, expectedDepartureTime: new Date(now - 91000).toISOString()},
+    {...base, expectedDepartureTime: new Date(now - 90000).toISOString()},
+    {...base, expectedDepartureTime: new Date(now + 60000).toISOString(), departureStatus: "canceled"}
+  ]};
+  assert.deepEqual(nextPassages(passagesFromLibre(result, group, now), "saint-cloud", 4).map(p => Date.parse(p.at) - now),
+    [-90000, 60000, 120000]);
 });

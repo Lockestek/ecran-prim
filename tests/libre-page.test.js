@@ -1,128 +1,101 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
-import { GROUPS } from "../shared/services.js";
-import { passagesFromLibre, nextPassages } from "../public/libre-passages.js";
+import { createPage, findByClass, visit } from "./helpers/browser.js";
 
-function createNode(tag = "div") {
-  return {
-    tag, children: [], textContent: "", className: "", dataset: {}, style: {}, disabled: false,
-    classList: { add() {}, remove() {}, toggle() {} },
-    addEventListener() {}, removeAttribute() {}, setAttribute() {},
-    append(...nodes) { this.children.push(...nodes); },
-    prepend(...nodes) { this.children.unshift(...nodes); },
-    replaceChildren(...nodes) { this.children = [...nodes]; },
-    querySelector(selector) { return findByClass(this, selector.slice(1))[0] || null; }
-  };
+function direction(id, label) {
+  return { id, fallbackLabel: label, matches: [label] };
 }
-function findByClass(root, className) {
-  const found = [];
-  function walk(node) {
-    if (!node || typeof node !== "object") return;
-    if (String(node.className || "").split(/\s+/).includes(className)) found.push(node);
-    for (const child of node.children || []) walk(child);
+function group(line, ref, stop, directions, badge = null) {
+  return { line, refs: [ref], stop, directions, badge };
+}
+const texts = (root, cls) => findByClass(root, cls).map(n => n.textContent);
+const cards = page => findByClass(page.elements.board, "route-card");
+
+test("le rendu isole les cartes sans ID, mutualise un couple ligne/quai et sépare deux lignes au même quai", async () => {
+  const groups = [
+    group("901", "IDFM:10001", "Alpha", [direction("e", "Sud")], { background: "#123456", color: "#fff" }),
+    group("901", "IDFM:10001", "Alpha", [direction("w", "Ouest")]),
+    group("902", "IDFM:10001", "Alpha", [direction("g", "Gare")]),
+    group("901", "IDFM:10002", "Beta", [direction("n", "Nord")])
+  ];
+  let round = 1;
+  const page = await createPage({ groups, respond: ({line, ref, now}) => {
+    const v = (name, minutes = 5, extra = {}) => visit(name, name + " " + round, now, minutes, extra);
+    if (line === "902") return [v("Gare")];
+    if (ref === "IDFM:10002") return [v("Nord")];
+    return [v("Sud"), v("Ouest"), v("Sud", 1, {departureStatus: "cancelled"})];
+  } });
+  const board = page.elements.board;
+  assert.deepEqual(texts(board, "stop-group-title"), ["Alpha", "Beta"]);
+  assert.ok(board.children.every(n => n.tag === "details" && n.open));
+  assert.equal(findByClass(board, "stop-group-toggle").length, 2);
+  assert.equal(findByClass(board, "stop-group-chevron").length, 2);
+  assert.equal(cards(page).length, 4);
+  assert.deepEqual(texts(board, "destination"), ["Sud", "Ouest", "Gare", "Nord"]);
+  assert.deepEqual(cards(page).map(c => texts(c, "passage-destination")[0]), ["Sud 1", "Ouest 1", "Gare 1", "Nord 1"]);
+  assert.deepEqual(cards(page).map(c => texts(c, "time")[0]), ["5 min", "5 min", "5 min", "5 min"]);
+  assert.ok(cards(page).every(c => texts(c, "passage-destination")[1] === "Aucun autre passage"));
+  assert.deepEqual(texts(board, "line"), ["901", "901", "902", "901"]);
+  const badges = findByClass(board, "line");
+  assert.deepEqual(badges[0].style, {backgroundColor: "#123456", color: "#fff"});
+  assert.deepEqual(badges[1].style, {});
+  const expected = [
+    "/api/libre?line=901&ref=IDFM%3A10001",
+    "/api/libre?line=901&ref=IDFM%3A10002",
+    "/api/libre?line=902&ref=IDFM%3A10001"
+  ].sort();
+  assert.deepEqual(page.libreCalls().sort(), expected);
+  assert.equal(page.calls.length, 4, "config + trois requêtes distinctes");
+
+  round = 2;
+  await page.click();
+  assert.deepEqual(cards(page).map(c => texts(c, "passage-destination")[0]), ["Sud 2", "Ouest 2", "Gare 2", "Nord 2"]);
+  assert.deepEqual(page.libreCalls().slice(3).sort(), expected);
+  assert.equal(cards(page).length, 4, "aucune carte recréée par actualisation");
+});
+
+test("les options de présentation s'appliquent aux différentes directions d'une carte", async () => {
+  const groups = [group("901", "IDFM:10001", "Alpha", [direction("e", "Sud"), direction("w", "Ouest")])];
+  for (const [timeDisplay, expected] of [["minutes", "5 min"], ["hour", "11:05"], ["both", "5 min · 11:05"]]) {
+    const page = await createPage({
+      groups, display: {timeDisplay, passagesPerDirection: 3, showStopName: false},
+      respond: ({now}) => ["Sud", "Ouest"].flatMap(name => [5, 6, 7, 8].map(m =>
+        visit(name, name + " " + m, now, m)))
+    });
+    const board = page.elements.board;
+    assert.equal(findByClass(board, "stop-group-title")[0].hidden, true);
+    assert.equal(findByClass(board, "direction").length, 2);
+    assert.equal(findByClass(board, "passage-row").length, 6);
+    assert.equal(texts(board, "time")[0], expected);
+    assert.equal(texts(board, "time")[3], expected);
+    assert.deepEqual(texts(board, "passage-destination"), ["Sud 5", "Sud 6", "Sud 7", "Ouest 5", "Ouest 6", "Ouest 7"]);
   }
-  walk(root);
-  return found;
-}
-test("les cinq cartes lisent la destination affichée depuis /api/libre, pas la configuration", async () => {
-  const now = Date.now();
-  const future = new Date(now + 600000).toISOString();
-  const makeVisit = (destination, status = "onTime") => ({
-    destination, destinationName: destination, directionName: destination,
-    expectedDepartureTime: future, departureStatus: status
-  });
-  const routes = [];
-  const board = createNode();
-  const refresh = createNode();
-  const nodes = {
-    board, refresh, clock: createNode(), notice: createNode(),
-    "last-updated": createNode(), "refresh-label": createNode()
-  };
-  const document = {
-    hidden: false,
-    createElement: tag => createNode(tag),
-    createTextNode: text => ({ textContent: text, children: [] }),
-    getElementById: id => nodes[id],
-    addEventListener() {}
-  };
-  const responses = {
-    "175|IDFM:71427": [makeVisit("Les Bruyères")],
-    "175|IDFM:36863": [
-      {
-        ...makeVisit("Porte de Saint-Cloud"),
-        destinationDisplay: "Pte de St-Cloud",
-        destinationName: "Porte de Saint-Cloud",
-        directionName: "Porte de Saint-Cloud"
-      },
-      makeVisit("Porte de Saint-Cloud", "cancelled")
-    ],
-    "178|IDFM:72120": [makeVisit("La Défense")],
-    "163|IDFM:483464": [{
-      ...makeVisit("Pte de Clichy"),
-      destinationDisplay: "Pte de Clichy",
-      destinationName: "Porte de Clichy",
-      directionName: "Porte de Clichy"
-    }],
-    "163|IDFM:26967": [{
-      ...makeVisit("Nant.pref. RER"),
-      destinationDisplay: "Nant.pref. RER",
-      destinationName: "Nanterre - Préfecture <RER>",
-      directionName: "Nanterre - Préfecture RER"
-    }]
-  };
-  const fetch = async path => {
-    routes.push(path);
-    if (path === "/api/config") {
-      return { ok: true, json: async () => ({
-        groups: GROUPS, keyConfigured: true, refreshSeconds: 180, autoRefreshActiveMinutes: 15
-      }) };
-    }
-    const u = new URL(path, "https://test.invalid");
-    assert.equal(u.pathname, "/api/libre");
-    const key = u.searchParams.get("line") + "|" + u.searchParams.get("ref");
-    assert.ok(key in responses, "Référence inconnue : " + key);
-    return { ok: true, json: async () => ({
-      line: u.searchParams.get("line"), fetchedAt: new Date(now).toISOString(),
-      passages: responses[key]
-    }) };
-  };
-  const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-  runInNewContext(source.slice(source.indexOf("\n") + 1), {
-    document, fetch, Date, Intl, Map, Set, Promise, URL,
-    passagesFromLibre, nextPassages,
-    setInterval() { return 1; }, setTimeout() { return 2; },
-    clearInterval() {}, clearTimeout() {}
-  });
-  for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve));
+  const page = await createPage({groups, display: {showStopName: true}});
+  assert.equal(findByClass(page.elements.board, "stop-group-title")[0].hidden, false);
+});
 
-  assert.equal(board.children.length, 3, "trois sections par arrêt");
-  assert.ok(board.children.every(node => node.tag === "details" && node.open === true), "arrêts ouverts par défaut et repliables");
-  assert.equal(findByClass(board, "stop-group-toggle").length, 3, "un bouton natif par arrêt");
-  assert.equal(findByClass(board, "stop-group-chevron").length, 3, "chevrons indiquant l’action");
-  assert.equal(findByClass(board, "route-card").length, 5);
-  assert.equal(routes.filter(r => r.startsWith("/api/libre?")).length, 5);
-  assert.equal(routes.filter(r => r.startsWith("/api/passages?")).length, 0);
-  const urls175 = routes.filter(r => r.includes("line=175")).map(r => new URL(r, "https://test.invalid"));
-  assert.deepEqual(urls175.map(u => u.searchParams.get("ref")).sort(), ["IDFM:36863", "IDFM:71427"]);
-  assert.deepEqual(GROUPS.filter(g => g.line === "175").map(g => g.refs),
-    [["IDFM:36863"], ["IDFM:71427"]]);
-  const urls163 = routes.filter(r => r.includes("line=163")).map(r => new URL(r, "https://test.invalid"));
-  assert.deepEqual(urls163.map(u => u.searchParams.get("ref")).sort(), ["IDFM:26967", "IDFM:483464"]);
-  assert.deepEqual(GROUPS.filter(g => g.line === "163").map(g => g.refs),
-    [["IDFM:483464"], ["IDFM:26967"]]);
+test("plusieurs références ne dupliquent pas un passage et une erreur reste isolée", async () => {
+  const a = group("901", "IDFM:10001", "Alpha", [direction("e", "Sud")]);
+  a.refs.push("IDFM:10002", "IDFM:10001");
+  const b = group("902", "IDFM:10001", "Beta", [direction("g", "Gare")]);
+  const page = await createPage({groups: [a, b], respond: ({line, now}) => {
+    if (line === "902") throw new Error("API indisponible");
+    return [visit("Sud", "Sud PRIM", now)];
+  }});
+  assert.equal(page.libreCalls().length, 3);
+  assert.deepEqual(texts(cards(page)[0], "passage-destination"), ["Sud PRIM", "Aucun autre passage"]);
+  assert.equal(texts(cards(page)[1], "passage-destination")[0], "Horaires indisponibles");
+});
 
-  // Le titre provient de directionName ; destinationName alimente les lignes.
-  // Les critères de filtrage ne sont pas substitués aux libellés PRIM.
-  const headings = findByClass(board, "destination").map(node => node.textContent).sort();
-  assert.deepEqual(headings,
-    ["Les Bruyères", "Porte de Saint-Cloud", "La Défense", "Porte de Clichy", "Nanterre - Préfecture RER"].sort());
-  assert.ok(GROUPS.every(g => g.directions.every(d => d.fallbackLabel)));
-  const cards = findByClass(board, "route-card");
-  assert.deepEqual(cards.map(card => findByClass(card, "passage-destination")[0].textContent),
-    ["Porte de Saint-Cloud", "La Défense", "Porte de Clichy", "Nanterre - Préfecture <RER>", "Les Bruyères"]);
-  assert.ok(GROUPS.every(g => !Object.hasOwn(g, "id")));
-  const times = findByClass(board, "time");
-  assert.equal(times.filter(node => /min/.test(node.textContent)).length, 5, "les passages annulés sont exclus");
+const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+test("repli noir et blanc, CTA centré et bandeau mobile fixe", () => {
+  assert.match(css, /\.line\s*\{[^}]*background:\s*#000;\s*color:\s*#fff;/);
+  assert.match(css, /#refresh\s*\{[^}]*justify-content:\s*center;[^}]*text-align:\s*center;/s);
+  const mobile = css.slice(css.indexOf("@media (max-width: 720px)"));
+  assert.match(mobile, /@media \(max-width: 720px\)/);
+  assert.match(mobile, /\.header::after\s*\{[^}]*position:\s*fixed;[^}]*height:\s*calc\(66px \+ env\(safe-area-inset-bottom, 0px\)\)/s);
+  assert.match(mobile, /#clock\s*\{[^}]*position:\s*fixed;[^}]*left:\s*16px;[^}]*font-size:\s*1\.15rem;/s);
+  assert.match(mobile, /#refresh\s*\{[^}]*position:\s*fixed;[^}]*right:\s*16px;[^}]*min-height:\s*44px;[^}]*padding:\s*9px 16px;/s);
+  assert.match(mobile, /\.last-updated\s*\{[^}]*text-align:\s*right;/s);
 });

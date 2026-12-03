@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../worker/src/index.js";
+import { BOARD_CONFIG, GROUPS } from "../shared/services.js";
 
 async function config(env = {}) {
   const response = await worker.fetch(
@@ -22,7 +23,8 @@ test("/api/config expose les trois variables runtime sans exposer la clé PRIM",
   assert.equal(result.autoRefreshActiveMinutes, 4);
   assert.equal(result.libreCacheSeconds, 240);
   assert.equal(result.keyConfigured, true);
-  assert.ok(Array.isArray(result.groups));
+  assert.deepEqual(result.groups, GROUPS);
+  assert.deepEqual(result.display, BOARD_CONFIG.display);
   assert.ok(result.groups.every(group => !Object.hasOwn(group, "id")));
   assert.ok(result.groups.every(group => group.directions.every(direction => direction.id)));
   assert.doesNotMatch(JSON.stringify(result), /secret-test/);
