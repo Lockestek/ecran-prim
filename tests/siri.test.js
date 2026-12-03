@@ -10,11 +10,11 @@ test("références PRIM : formats acceptés et rejetés", () => {
 });
 
 test("les cinq cartes configurées disposent de leurs références PRIM", () => {
-  assert.deepEqual(Object.fromEntries(GROUPS.map(group => [group.id, group.refs])), {
-    "175-courbevoie-europe": ["IDFM:36863"],
-    "178-europe": ["IDFM:72120"],
-    "163-plaisance-clichy": ["IDFM:483464"],
-    "163-plaisance-nanterre": ["IDFM:26967"],
-    "175-soljenitsyne": ["IDFM:71427"]
-  });
+  assert.deepEqual(GROUPS.map(group => [group.stop, group.line, group.refs]), [
+    ["Europe", "175", ["IDFM:36863"]],
+    ["Europe", "178", ["IDFM:72120"]],
+    ["Plaisance", "163", ["IDFM:483464"]],
+    ["Plaisance", "163", ["IDFM:26967"]],
+    ["Soljenitsyne", "175", ["IDFM:71427"]]
+  ]);
 });

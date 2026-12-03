@@ -7,7 +7,7 @@
 - `display` : `timeDisplay: "minutes"`, `passagesPerDirection: 2`, `showStopName: true`. Options d'heure : `"hour"` ou `"both"`.
 - `lines` : clés des lignes affichables, `lineRef` SIRI officiel et couleurs du badge `badge: { background, color }`. Les trois lignes actuelles définissent explicitement leurs couleurs. Si `badge` est absent pour une nouvelle ligne, le badge utilise par défaut un **fond noir (`#000`) et un texte blanc (`#fff`)**.
 - `stops` : liste ordonnée des sections d'arrêt ; `name` affiché. Les paramètres de découverte `id`, `town` et `aliases` ont été retirés.
-- `services` : une carte pour le couple arrêt/ligne/référence(s). `id` unique, `line` (présente dans `lines`), `refs` (références de quais validées), et `directions`.
+- `services` : une carte pour le couple arrêt/ligne/référence(s). `line` (présente dans `lines`), `refs` (références de quais validées), et `directions`. Aucun identifiant de service à déclarer ; les doublons sont contrôlés par la combinaison ligne, références et listes de critères `matches`, indépendamment de leur ordre. Les états des cartes sont gérés directement dans le navigateur.
 - `directions` : `id` unique dans la carte, `fallbackLabel` d'attente, `matches` pour sélectionner la direction à partir des informations SIRI. Les noms et destinations des passages continuent à provenir de PRIM.
 
 Les tableaux `stops`, `services` et `directions` déterminent l'ordre de l'écran. Deux services de la même ligne et du même arrêt peuvent cibler des quais différents.
@@ -26,7 +26,7 @@ Dans `BOARD_CONFIG.stops`, ajouter un élément (à l'endroit souhaité) :
 {
   name: "Nouvel arrêt",
   services: [{
-    id: "999-nouvel-arret", line: "999", refs: ["IDFM:99999"],
+    line: "999", refs: ["IDFM:99999"],
     directions: [
       { id: "centre", fallbackLabel: "Centre", matches: ["centre"] },
       { id: "gare", fallbackLabel: "Gare", matches: ["gare"] }

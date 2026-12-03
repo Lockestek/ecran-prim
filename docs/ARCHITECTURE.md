@@ -1,14 +1,15 @@
 # Architecture technique — Écran PRIM
 
-> **Référence :** configuration de la branche `main`, 20 novembre 2026. La révision effectivement servie par le domaine Cloudflare doit être contrôlée séparément.
+> **Référence :** configuration de `BOARD_CONFIG` dans cette révision du dépôt. La révision effectivement servie par le domaine Cloudflare doit être contrôlée séparément.
 
 ## 1. Fonctionnement
 
-Écran public de prochains passages des lignes **163, 175 et 178**, basé exclusivement sur les réponses PRIM/SIRI. Cinq cartes directionnelles sont réparties en trois sections repliables, ouvertes par défaut : **Europe**, **Plaisance** et **Soljenitsyne**. Le regroupement d'affichage « Europe » n'implique pas un quai physique commun.
+Écran public de prochains passages des lignes **163, 175 et 178**, basé exclusivement sur les réponses PRIM/SIRI. Cinq cartes directionnelles sont réparties en trois sections repliables, ouvertes par défaut : **Europe**, **Plaisance** et **Soljenitsyne**. Les lignes 175 et 178 à Europe utilisent la même référence PRIM (`IDFM:36863`) ; la correspondance avec le quai physique reste à confirmer.
 
 Les éléments principaux sont :
 - `public/index.html`, `public/style.css`, `public/app.js` : interface et actualisation navigateur, fond sombre, cartes claires, mise en page mobile.
-- `shared/services.js` : définition des cinq cartes, références, lignes et filtres de destination.
+- `shared/services.js` : définition des cinq cartes, références, lignes et filtres de destination ; contrôle des doublons par ligne, références et critères de direction.
+- `public/app.js` conserve un tableau d'objets d'état (un par carte), utilisés directement pour les rafraîchissements et le rendu ; aucun identifiant de service n'est nécessaire.
 - `worker/src/index.js` : routage HTTP, cache Cloudflare, accès à PRIM et réponse JSON.
 - `shared/siri.js` : normalisation des références de quai.
 - `shared/test-ref.js` : inspection SIRI par ligne, sans groupe imposé.
@@ -83,15 +84,17 @@ La normalisation accepte une référence `STIF:StopPoint:Q:<id>:`, `STIF:StopAre
 
 ## 4. Mapping actuellement configuré
 
-| Groupe | Ligne | Arrêt / direction | `ref` |
-| --- | --- | --- | --- |
-| `175-soljenitsyne` | 175 | Soljenitsyne → Les Bruyères | `IDFM:71427` |
-| `175-courbevoie-europe` | 175 | Europe → Porte de Saint-Cloud | `IDFM:36863` |
-| `178-europe` | 178 | Europe → La Défense | `IDFM:72120` |
-| `163-plaisance-clichy` | 163 | Plaisance → Porte de Clichy | `IDFM:483464` |
-| `163-plaisance-nanterre` | 163 | Plaisance → Nanterre – Préfecture RER | `IDFM:26967` |
+| Ligne | Arrêt / direction | `ref` |
+| --- | --- | --- |
+| 175 | Soljenitsyne → Les Bruyères | `IDFM:37781` |
+| 175 | Europe → Porte de Saint-Cloud | `IDFM:36863` |
+| 178 | Europe → La Défense | `IDFM:36863` |
+| 163 | Plaisance → Porte de Clichy | `IDFM:483464` |
+| 163 | Plaisance → Nanterre – Préfecture RER | `IDFM:26967` |
 
-**Nommage :** pour `IDFM:36863` (ligne 175), le nom d'arrêt à retenir est **Europe**, et non « Courbevoie – Europe ». L'identifiant technique du groupe reste `175-courbevoie-europe`. Le nom d'arrêt affiché provient du champ `name: "Europe"` de `BOARD_CONFIG.stops`.
+**Nommage :** pour `IDFM:36863` (lignes 175 et 178), le nom d'arrêt à retenir est **Europe**, et non « Courbevoie – Europe ». Le nom d'arrêt affiché provient du champ `name: "Europe"` de `BOARD_CONFIG.stops`.
+
+Les cinq services utilisent quatre références distinctes. Les requêtes `/api/libre` et leurs entrées de cache restent distinctes par couple ligne/référence : cinq requêtes lors d'un cycle complet, dont deux pour Europe ; le nombre d'appels amont dépend du cache.
 
 Les deux correspondances de la **163 Plaisance** sont confirmées au niveau **ligne + destination SIRI**. Pour les trois autres groupes, l'attribution quai/sens et la nature physique de la référence restent à vérifier. Les détails et la méthode de validation se trouvent dans [STOP_MAPPING.md](STOP_MAPPING.md).
 

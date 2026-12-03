@@ -23,6 +23,8 @@ test("/api/config expose les trois variables runtime sans exposer la clé PRIM",
   assert.equal(result.libreCacheSeconds, 240);
   assert.equal(result.keyConfigured, true);
   assert.ok(Array.isArray(result.groups));
+  assert.ok(result.groups.every(group => !Object.hasOwn(group, "id")));
+  assert.ok(result.groups.every(group => group.directions.every(direction => direction.id)));
   assert.doesNotMatch(JSON.stringify(result), /secret-test/);
 });
 
