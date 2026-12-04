@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node --test tests/cards.test.js tests/config.test.js tests/refresh-session.test.js",
-    "test:api": "node --test tests/cards-api.test.js",
+    "test": "node --test test/app.test.js",
+    "test:api": "node --test test/api.test.js",
     "update:lines": "node scripts/update-idfm-lines.js"
   },
   "devDependencies": {

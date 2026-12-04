@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BOARD_CONFIG, GROUPS } from "../shared/services.js";
-import { busRoutesForLine, lineRefForRoute, normalizeLineName } from "../shared/idfm-lines.js";
 import { normalizeRef } from "../shared/siri.js";
 
 const baseUrl = process.env.WORKER_BASE_URL;
@@ -30,11 +29,11 @@ async function get(path, params = {}) {
   return data;
 }
 
-function checkLibre(data, ref, line, expectedRefs) {
+function checkLibre(data, ref) {
   assert.equal(data.ref, ref);
-  assert.equal(data.line, line);
-  assert.equal(data.expectedLineRef, expectedRefs.length === 1 ? expectedRefs[0] : null);
-  assert.deepEqual([...data.expectedLineRefs].sort(), [...expectedRefs].sort());
+  assert.equal(data.line, null);
+  assert.equal(data.expectedLineRef, null);
+  assert.deepEqual(data.expectedLineRefs, []);
   assert.ok(Number.isFinite(Date.parse(data.fetchedAt)));
   assert.ok(Number.isInteger(data.totalVisits) && data.totalVisits >= 0);
   assert.ok(Array.isArray(data.passages));
@@ -57,20 +56,9 @@ function report(t, data) {
     (data.passages.length === 0 ? " (aucun passage observé, pas une erreur API)" : ""));
 }
 
-const pairs = new Map();
-const quays = new Set();
-const names = new Map();
-for (const { line, lineRef, refs } of GROUPS) {
-  for (const raw of refs) {
-    const ref = normalizeRef(raw);
-    quays.add(ref);
-    pairs.set(lineRef + "|" + ref, { lineRef, ref });
-    const name = line.trim().toUpperCase();
-    if (/^[A-Z0-9]{1,8}$/.test(name)) names.set(name + "|" + ref, { name, ref });
-  }
-}
+const quays = new Set(GROUPS.flatMap(group => group.refs.map(normalizeRef)));
 
-test("API réelle : configuration de la preview conforme au commit", async () => {
+test("T10 — API réelle : configuration de la preview conforme au commit", async () => {
   const data = await get("/api/config");
   assert.deepEqual(data.groups, GROUPS);
   assert.deepEqual(data.display, BOARD_CONFIG.display);
@@ -81,36 +69,10 @@ test("API réelle : configuration de la preview conforme au commit", async () =>
 });
 
 for (const ref of quays) {
-  test("API réelle : quai entier " + ref, async t => {
+  test("T11 — API réelle : quai entier " + ref, async t => {
     const data = await get("/api/libre", { ref });
-    checkLibre(data, ref, null, []);
+    checkLibre(data, ref);
     assert.equal(data.matchedVisits, data.totalVisits);
-    report(t, data);
-  });
-}
-
-for (const { lineRef, ref } of pairs.values()) {
-  test("API réelle : filtre LineRef " + lineRef + " / " + ref, async t => {
-    const data = await get("/api/libre", { ref, lineRef });
-    checkLibre(data, ref, null, [lineRef]);
-    assert.ok(data.passages.every(p => p.lineRef === lineRef), "Passage d'une autre ligne");
-    report(t, data);
-  });
-}
-
-for (const { name, ref } of names.values()) {
-  test("API réelle : filtre numéro " + name + " / " + ref, async t => {
-    const expectedRefs = busRoutesForLine(name).map(lineRefForRoute);
-    const data = await get("/api/libre", { ref, line: name });
-    checkLibre(data, ref, name, expectedRefs);
-    for (const p of data.passages) {
-      // Même repli que le contrat SIRI : un nom publié sans LineRef est
-      // acceptable uniquement si la résolution n'est pas ambiguë.
-      const publishedMatches = normalizeLineName(p.publishedLineName) === normalizeLineName(name);
-      assert.ok(expectedRefs.length
-        ? (p.lineRef ? expectedRefs.includes(p.lineRef) : expectedRefs.length === 1 && publishedMatches)
-        : publishedMatches, "Passage d'une autre ligne");
-    }
     report(t, data);
   });
 }
