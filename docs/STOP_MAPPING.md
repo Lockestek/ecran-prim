@@ -98,7 +98,7 @@ https://prim.14ffffff.com/api/libre?lineRef=<identifiant C...>&ref=IDFM:<arrid>
 https://prim.14ffffff.com/api/libre?line=<numéro>&ref=IDFM:<arrid>
 ```
 
-Le premier mode restitue tous les passages du quai ; le deuxième filtre par `LineRef` sans déclaration préalable (forme courte ou SIRI complète). Le troisième filtre par nom configuré ou publié par PRIM. Si ce nom est absent et la ligne non configurée, privilégier les deux premiers modes. `line` et `lineRef` ne peuvent pas être combinés.
+Le premier mode restitue tous les passages du quai ; le deuxième filtre par `LineRef` sans déclaration préalable (forme courte ou SIRI complète). Le troisième filtre par numéro du référentiel IDFM, ou nom publié par PRIM en repli. En cas de numéro ambigu, contrôler `expectedLineRefs` et filtrer directement par `lineRef`. `line` et `lineRef` ne peuvent pas être combinés.
 
 Requêtes correspondant aux **cinq configurations actuellement utilisées** :
 ```text
@@ -135,7 +135,7 @@ Pour **chaque candidat de quai** :
 3. Tester chaque `STIF:StopPoint:Q:<arrid>:` via `/api/libre` et contrôler `LineRef`, destination et sens.
 4. Consigner dans ce tableau la référence retenue, la preuve SIRI et le niveau de confiance : **candidat / confirmé par SIRI / confirmé physiquement**.
 5. Ajouter l'arrêt et son service dans `BOARD_CONFIG.stops` de `shared/services.js` : `name`, `line`, `refs`, `directions` (tableau de noms complets observés dans `passages[].directionName`, par exemple `["Porte de Clichy"]`).
-6. Pour afficher une nouvelle ligne, ajouter son `lineRef` dans `BOARD_CONFIG.lines` du même fichier ; cette déclaration n’est pas nécessaire pour le diagnostic direct par `lineRef` ou par quai entier.
+6. La résolution de la ligne et du badge est automatique via `shared/idfm-bus-routes.js`. Si plusieurs lignes partagent le même numéro, préciser `route_id` dans le service ; si la ligne manque, actualiser le référentiel (`npm run update:lines`).
 7. Exécuter `npm test`, vérifier `/api/config` et `/api/libre`, publier le Worker et contrôler la page desktop/mobile.
 
 Ne jamais renseigner une destination ou un quai inventé pour compléter un groupe : conserver la référence en **candidat** tant que le test PRIM n'a pas établi le lien ligne/sens.

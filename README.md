@@ -4,9 +4,13 @@
 
 ## Configuration des arrêts, lignes et cartes
 
-Pour **ajouter, supprimer ou modifier une ligne, un arrêt, un quai, une direction ou l'ordre d'affichage**, éditer uniquement `BOARD_CONFIG` dans [`shared/services.js`](shared/services.js) via GitHub. Le Worker transmet cette configuration à la page par `/api/config`. Voir [guide de configuration](docs/CONFIGURATION.md).
+Pour **ajouter, supprimer ou modifier une ligne, un arrêt, un quai, une direction ou l'ordre d'affichage**, éditer uniquement `BOARD_CONFIG` dans [`shared/services.js`](shared/services.js) via GitHub. Le Worker résout automatiquement le `route_id`, le `LineRef` et les couleurs à partir du référentiel local [`shared/idfm-bus-routes.js`](shared/idfm-bus-routes.js), puis transmet la configuration à la page par `/api/config`. Pour un numéro partagé par plusieurs lignes, préciser `route_id` dans le service. Voir [guide de configuration](docs/CONFIGURATION.md).
 
 La présentation par défaut reste : **2 passages, minutes restantes uniquement, nom de l'arrêt affiché**.
+
+## Référentiel des lignes
+
+Source : [Île-de-France Mobilités — Référentiel des lignes](https://data.iledefrance-mobilites.fr/explore/dataset/referentiel-des-lignes/), licence [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Instantané des lignes de bus, actives et prochainement actives, versionné dans Git ; aucun appel supplémentaire en production. Actualiser manuellement avec `npm run update:lines` (ou `npm run update:lines -- chemin/export.json`), puis `npm test` et commiter le fichier généré.
 
 ## Cartes configurées
 
@@ -26,7 +30,7 @@ Pour chaque service, `directions` est un tableau de noms correspondant à `passa
 
 - **`GET /api/libre?ref=IDFM:483463`** : tous les passages du quai retournés par PRIM, sans filtre de ligne.
 - **`GET /api/libre?lineRef=C01108&ref=IDFM:483463`** : filtrage direct par référence SIRI (forme courte ou `STIF:Line::C01108:`), même pour une ligne absente de la configuration.
-- **`GET /api/libre?line=175&ref=IDFM:36863`** : filtrage historique par ligne configurée ou `PublishedLineName` fourni par PRIM. Si le nom est absent et la ligne non configurée, utiliser `lineRef` ou le mode sans filtre. `line` et `lineRef` sont exclusifs. Les trois modes retournent `passages`, `destinations`, `observedLines`, `totalVisits`, `matchedVisits`, sans limitation locale à 30 passages.
+- **`GET /api/libre?line=175&ref=IDFM:36863`** : filtrage par numéro dans le référentiel IDFM (même hors écran), ou `PublishedLineName` pour une ligne absente du référentiel. Un numéro ambigu renvoie les références candidates ; utiliser `lineRef` pour cibler une seule ligne. `line` et `lineRef` sont exclusifs. Les trois modes retournent `passages`, `destinations`, `observedLines`, `totalVisits`, `matchedVisits`, sans limitation locale à 30 passages.
 - `GET /api/config` : configuration des cartes et métadonnées.
 - `GET /api/diagnostics` : diagnostic technique de la connexion PRIM.
 

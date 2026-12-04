@@ -1,3 +1,4 @@
+import { resolveBusRoute, lineRefForRoute, badgeForRoute } from "./idfm-lines.js";
 import { normalizeDirectionName } from "../public/libre-passages.js";
 
 // Configuration unique de l'écran : ordre des arrêts, lignes, directions et présentation.
@@ -8,12 +9,6 @@ export const BOARD_CONFIG = {
     timeDisplay: "minutes", // "minutes", "hour" ou "both"
     passagesPerDirection: 2,
     showStopName: true
-  },
-  lines: {
-    "163": { lineRef: "STIF:Line::C01185:", badge: { background: "#dc9600", color: "#000" } },
-    "175": { lineRef: "STIF:Line::C01196:", badge: { background: "#0055c8", color: "#fff" } },
-    "73": { lineRef: "STIF:Line::C01108:" , badge: { background: "#5a230a", color: "#fff" } },
-    "178": { lineRef: "STIF:Line::C01199:", badge: { background: "#0055c8", color: "#fff" } }
   },
   // L'ordre des arrêts et des services ci-dessous est l'ordre affiché à l'écran.
   stops: [
@@ -72,10 +67,9 @@ export const BOARD_CONFIG = {
 export function groupsFromConfig(config) {
   const seen = new Set();
   return config.stops.flatMap(stop => stop.services.map(service => {
-    const line = config.lines[service.line];
-    if (!line?.lineRef) throw new Error("LIGNE_NON_CONFIGUREE: " + service.line);
+    const route = resolveBusRoute(service.line, service.route_id);
     const key = JSON.stringify([
-      service.line,
+      route.route_id,
       [...new Set(service.refs)].sort(),
       [...new Set(service.directions.map(normalizeDirectionName))].sort()
     ]);
@@ -83,7 +77,7 @@ export function groupsFromConfig(config) {
     seen.add(key);
     return {
       ...service, stop: stop.name,
-      lineRef: line.lineRef, badge: line.badge || null
+      lineRef: lineRefForRoute(route), badge: badgeForRoute(route)
     };
   }));
 }

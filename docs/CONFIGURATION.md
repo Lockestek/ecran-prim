@@ -5,42 +5,36 @@
 ## Organisation
 
 - `display` : `timeDisplay: "minutes"`, `passagesPerDirection: 2`, `showStopName: true`. Options d'heure : `"hour"` ou `"both"`.
-- `lines` : clés des lignes affichables, `lineRef` SIRI officiel et couleurs du badge `badge: { background, color }`. Les trois lignes actuelles définissent explicitement leurs couleurs. Si `badge` est absent pour une nouvelle ligne, le badge utilise par défaut un **fond noir (`#000`) et un texte blanc (`#fff`)**.
+- Le référentiel [`shared/idfm-bus-routes.js`](../shared/idfm-bus-routes.js) fournit automatiquement le `route_id`, le `LineRef` et les couleurs du badge. Fond noir et texte blanc restent le repli si les couleurs manquent. Il ne faut plus déclarer de bloc `lines`.
 - `stops` : liste ordonnée des sections d'arrêt ; `name` affiché. Les paramètres de découverte `id`, `town` et `aliases` ont été retirés.
-- `services` : une carte pour le couple arrêt/ligne/référence(s). `line` (présente dans `lines`), `refs` (références de quais validées), et `directions`. Aucun identifiant de service à déclarer ; les doublons sont contrôlés par la combinaison ligne, références et noms de direction normalisés, indépendamment de leur ordre. Les états des cartes sont gérés directement dans le navigateur.
+- `services` : une carte pour le couple arrêt/ligne/référence(s). `line` (numéro ou nom court du référentiel IDFM), `route_id` facultatif si plusieurs lignes ont le même nom, `refs` (références de quais validées), et `directions`. Aucun identifiant de service à déclarer ; les doublons sont contrôlés par la combinaison route IDFM, références et noms de direction normalisés, indépendamment de leur ordre. Les états des cartes sont gérés directement dans le navigateur.
 - `directions` : tableau de chaînes uniques, chacune correspondant au nom complet `passages[].directionName` issu de `MonitoredVehicleJourney.DirectionName`. Comparaison exacte après normalisation de la casse, des accents, des espaces et de la ponctuation. La chaîne sert aussi de titre lorsque aucun passage n’est disponible. Les destinations et horaires restent fournis par PRIM.
 
 Les tableaux `stops`, `services` et `directions` déterminent l'ordre de l'écran. Deux services de la même ligne et du même arrêt peuvent cibler des quais différents.
 
 ## Exemple : ajouter une nouvelle ligne et un nouvel arrêt
 
-Dans `BOARD_CONFIG.lines`, ajouter :
-
-```js
-"999": { lineRef: "STIF:Line::C09999:", badge: { background: "#0055c8", color: "#fff" } }
-```
-
-Dans `BOARD_CONFIG.stops`, ajouter un élément (à l'endroit souhaité) :
+Dans `BOARD_CONFIG.stops`, ajouter directement un élément (à l'endroit souhaité) :
 
 ```js
 {
   name: "Nouvel arrêt",
   services: [{
-    line: "999", refs: ["IDFM:99999"],
+    line: "482", refs: ["IDFM:99999"],
     directions: ["Centre", "Gare"]
   }]
 }
 ```
 
-**Exemple fictif exclusivement :** ne pas utiliser les identifiants 999 ou 99999 sans les remplacer par des données officielles vérifiées.
+**Exemple de structure :** la ligne 482 existe dans le référentiel ; le quai 99999 et les directions sont fictifs et doivent être remplacés par des observations PRIM. Si un numéro est ambigu, ajouter `route_id: "IDFM:C…"` dans le service après validation avec PRIM ; ne pas choisir arbitrairement une référence.
 
 ## Ajouter / retirer / modifier
 
 1. **Ajouter un arrêt** : insérer un objet dans `stops`, avec au moins un `service`. L'ordre de la liste est celui des sections.
 2. **Ajouter une carte à un arrêt** : insérer un `service` dans son tableau `services`, avec `line`, `refs` et `directions`.
 3. **Ajouter une direction à une carte** : insérer un élément dans `directions`. Copier le nom complet observé dans `passages[].directionName` ; ne pas utiliser une abréviation de terminus ni un fragment du nom.
-4. **Changer de ligne, de quai, de nom ou de direction** : modifier les valeurs correspondantes. Une ligne nouvelle doit être enregistrée dans `lines` avec sa vraie `lineRef`.
-5. **Supprimer** : retirer le `service` ou l'arrêt de la liste ; retirer également la ligne dans `lines` lorsqu'elle n'est plus utilisée.
+4. **Changer de ligne, de quai, de nom ou de direction** : modifier les valeurs correspondantes. Une ligne nouvelle est résolue automatiquement ; si elle est absente, actualiser le référentiel avec `npm run update:lines`.
+5. **Supprimer** : retirer le `service` ou l'arrêt de la liste.
 6. **Affichage** : modifier `display` pour changer le nombre de passages et l'heure affichée sans toucher aux composants.
 
 ## Validation avant fusion

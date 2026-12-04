@@ -8,7 +8,8 @@
 
 Les éléments principaux sont :
 - `public/index.html`, `public/style.css`, `public/app.js` : interface et actualisation navigateur, fond sombre, cartes claires, mise en page mobile.
-- `shared/services.js` : définition des cartes, références, lignes et noms de direction ; contrôle des doublons par ligne, références et critères de direction.
+- `shared/services.js` : définition des cartes, références et noms de direction ; contrôle des doublons par route IDFM, références et directions.
+- `shared/idfm-bus-routes.js` : instantané officiel des lignes de bus IDFM (route_id, nom court, couleurs, statut), embarqué dans le Worker ; `shared/idfm-lines.js` résout le numéro en `LineRef` et badge. Source et actualisation documentées dans le README.
 - `public/app.js` conserve un tableau d'objets d'état (un par carte), utilisés directement pour les rafraîchissements et le rendu ; aucun identifiant de service n'est nécessaire.
 - `worker/src/index.js` : routage HTTP, cache Cloudflare, accès à PRIM et réponse JSON.
 - `shared/siri.js` : normalisation des références de quai.
@@ -36,7 +37,7 @@ Navigateur
 
 L'API amont est `https://prim.iledefrance-mobilites.fr/marketplace/stop-monitoring?MonitoringRef=...`. L'en-tête `apikey` n'est envoyé que du Worker vers PRIM. Le navigateur ne reçoit pas le secret.
 
-Le mode historique `line` reconnaît les lignes à partir de leur `LineRef` configurée ou du `PublishedLineName`. Le mode `lineRef` filtre directement sur la référence SIRI et le mode sans filtre restitue tous les passages du quai, indépendamment de `BOARD_CONFIG.lines`. Les lignes configurées sont :
+Le mode `line` reconnaît les lignes à partir du référentiel IDFM, indépendamment des cartes affichées. Le mode `lineRef` filtre directement sur la référence SIRI (ou `route_id` IDFM), et le mode sans filtre restitue tous les passages du quai. Les lignes utilisées par l'écran sont :
 - **163** : `STIF:Line::C01185:`
 - **175** : `STIF:Line::C01196:`
 - **178** : `STIF:Line::C01199:`
@@ -80,7 +81,7 @@ https://prim.14ffffff.com/api/libre?lineRef=C01108&ref=IDFM:483463
 https://prim.14ffffff.com/api/diagnostics
 ```
 
-`/api/libre` normalise le nom de ligne éventuel (alphanumérique, 1 à 8 caractères), la référence SIRI de ligne éventuelle (`C01108` ou `STIF:Line::C01108:`) et la référence du quai, puis met en cache la réponse SIRI brute par quai normalisé, indépendamment du filtre. Sa réponse contient notamment `ref`, `fetchedAt`, `line`, `expectedLineRef`, `totalVisits`, `matchedVisits`, `observedLines`, `destinations`, `passages` (sans troncature locale) et `truncated` (false). Sans filtre, `line` et `expectedLineRef` valent null. En mode `lineRef`, `line` vaut null et `expectedLineRef` contient la référence normalisée. Un nom inconnu sans `PublishedLineName` correspondant ne permet pas de reconnaître la ligne : le champ `note` recommande la référence directe ou le quai entier. Pour l'écran, le filtrage de la **ligne et de la direction** est assuré par le navigateur à partir du quai entier. La clé interne du cache `/api/libre` inclut `_cache_ttl`, pour isoler les anciennes entrées lorsque la durée change. Les paramètres internes `_cache_ttl` et `_cache_version` ne sont pas transmis à PRIM.
+`/api/libre` normalise le nom de ligne éventuel (alphanumérique, 1 à 8 caractères), la référence SIRI de ligne éventuelle (`C01108`, `IDFM:C01108` ou `STIF:Line::C01108:`) et la référence du quai, puis met en cache la réponse SIRI brute par quai normalisé, indépendamment du filtre. Sa réponse contient notamment `ref`, `fetchedAt`, `line`, `expectedLineRef`, `expectedLineRefs`, `totalVisits`, `matchedVisits`, `observedLines`, `destinations`, `passages` (sans troncature locale) et `truncated` (false). Sans filtre, `line` et `expectedLineRef` valent null. En mode `lineRef`, `line` vaut null et `expectedLineRef` contient la référence normalisée. Un numéro ambigu renvoie toutes les références candidates dans `expectedLineRefs`, laisse `expectedLineRef` à null et sélectionne les passages dont le `LineRef` est dans cette liste. Utiliser `lineRef` pour cibler une seule ligne. Un numéro absent du référentiel utilise `PublishedLineName` comme repli ; si celui-ci manque, le champ `note` recommande la référence directe ou le quai entier. Pour l'écran, le filtrage de la **ligne et de la direction** est assuré par le navigateur à partir du quai entier. La clé interne du cache `/api/libre` inclut `_cache_ttl`, pour isoler les anciennes entrées lorsque la durée change. Les paramètres internes `_cache_ttl` et `_cache_version` ne sont pas transmis à PRIM.
 
 La normalisation accepte une référence `STIF:StopPoint:Q:<id>:`, `STIF:StopArea:SP:<id>:`, `IDFM:<id>`, `stop_point:IDFM:<id>` ou un identifiant numérique. Les formes `IDFM:<id>` sont converties en références de **quai candidates**, sans prouver qu'il s'agit d'un `arrid` physique.
 

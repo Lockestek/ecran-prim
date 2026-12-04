@@ -30,8 +30,9 @@ export function passagesFromLibre(result, group, now = Date.now()) {
   const directions = new Set(group.directions.map(normalizeDirectionName));
   const arrivals = [];
   for (const visit of result.passages) {
-    if (visit.lineRef !== group.lineRef &&
-        fieldText(visit.publishedLineName).replace(/\s/g, "").toUpperCase() !== group.line) continue;
+    // Une référence SIRI explicite prime sur le numéro, qui peut être partagé.
+    if (visit.lineRef ? visit.lineRef !== group.lineRef
+      : group.route_id || fieldText(visit.publishedLineName).replace(/\s/g, "").toUpperCase() !== group.line.replace(/\s/g, "").toUpperCase()) continue;
     const status = fieldText(visit.departureStatus).toLowerCase();
     if (status === "cancelled" || status === "canceled") continue;
 
