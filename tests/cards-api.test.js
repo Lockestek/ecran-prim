@@ -4,8 +4,8 @@ import { GROUPS } from "../shared/services.js";
 import { normalizeRef } from "../shared/siri.js";
 
 const baseUrl = process.env.WORKER_BASE_URL;
-assert.ok(baseUrl && /^https:\/\/[a-f0-9]{8}-ecran-prim\.helloscript\.workers\.dev\/?$/.test(baseUrl),
-  "WORKER_BASE_URL doit être une URL Preview immuable autorisée");
+assert.ok(baseUrl && /^https:\/\/[a-z][a-z0-9-]{0,51}-ecran-prim\.helloscript\.workers\.dev\/?$/.test(baseUrl),
+  "WORKER_BASE_URL doit être une URL Preview de branche autorisée");
 const endpoint = new URL("/api/libre", baseUrl);
 console.log("Worker testé : " + endpoint.origin);
 const clientId = process.env.CF_ACCESS_CLIENT_ID;
