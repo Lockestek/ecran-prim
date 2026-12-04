@@ -1,4 +1,4 @@
-import { passagesFromLibre, nextPassages } from "./libre-passages.js";
+import { passagesFromLibre, nextPassages, fetchStopOnce } from "./libre-passages.js";
 
 const CARD_DISPLAY = { timeDisplay: "minutes", passagesPerDirection: 2, showStopName: true };
 
@@ -36,8 +36,8 @@ function el(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
-// Configuration des cinq cartes transmise par /api/config.
-// Le navigateur utilise /api/libre (ligne + ref), puis sélectionne le sens en local.
+// Configuration des cartes transmise par /api/config.
+// Le navigateur utilise /api/libre (quai entier), puis filtre la ligne et le sens.
 function refsFor(group) {
   return Array.isArray(group.refs) ? [...new Set(group.refs.filter(Boolean))] : [];
 }
@@ -48,9 +48,8 @@ async function getJSON(path) {
   return data;
 }
 
-// La route /api/libre renvoie toutes les directions de la ligne à un quai.
-// La carte affiche uniquement les passages correspondant à sa destination.
-// Les requêtes /api/libre restent indépendantes pour chaque ligne et quai.
+// La route /api/libre renvoie toutes les lignes du quai.
+// Chaque carte affiche uniquement sa ligne et sa destination.
 function renderBoard(configGroups) {
   const sections = new Map();
   for (const group of configGroups) {
@@ -151,15 +150,8 @@ async function refreshGroup(item, requestCache) {
     renderPassages(item);
     return;
   }
-  const results = await Promise.allSettled(refs.map(ref => {
-    // Deux cartes Plaisance : un seul appel par (ligne, quai) et rafraîchissement.
-    const key = item.group.line + "|" + ref;
-    if (!requestCache.has(key)) {
-      requestCache.set(key, getJSON("/api/libre?line=" +
-        encodeURIComponent(item.group.line) + "&ref=" + encodeURIComponent(ref)));
-    }
-    return requestCache.get(key);
-  }));
+  const results = await Promise.allSettled(refs.map(ref =>
+    fetchStopOnce(requestCache, ref, getJSON)));
   const good = results.filter(r => r.status === "fulfilled").map(r => r.value);
   const errors = results.filter(r => r.status === "rejected").map(r => r.reason.message);
   // Plusieurs références peuvent couvrir le même passage : dédoublonner.

@@ -114,24 +114,25 @@ export default {
         if (url.searchParams.has("lineRef") && !lineRef) return problem("REFERENCE_LIGNE_INVALIDE", 400);
         if (line !== null && lineRef) return problem("FILTRES_LIGNE_INCOMPATIBLES", 400);
         if (!ref) return problem("REFERENCE_ARRET_INVALIDE", 400);
+        // Cache interne du SIRI brut : un quai normalisé, quel que soit le filtre.
         const canonical = new URL("/api/libre", url.origin);
-        if (line !== null) canonical.searchParams.set("line", line);
-        if (lineRef) canonical.searchParams.set("lineRef", lineRef);
-        canonical.searchParams.set("_cache_version", "2");
+        canonical.searchParams.set("_cache_version", "3");
         canonical.searchParams.set("ref", ref);
         const ttl = configuredInteger(env.LIBRE_CACHE_TTL_SECONDS, 120, 0, 3600);
-        // Le TTL entre dans la clé interne du Cache API : pas d'ancienne entrée
-        // réutilisée lors d'un changement de valeur (sans effet sur l'appel PRIM).
         canonical.searchParams.set("_cache_ttl", String(ttl));
-        return await cached(new Request(canonical.toString()), ctx, ttl, async () => {
+        const stored = await cached(new Request(canonical.toString()), ctx, ttl, async () => {
           const api = new URL(PRIM + "/stop-monitoring");
           api.searchParams.set("MonitoringRef", ref);
           const payload = await primFetch(api.toString(), env);
-          return json({
-            ref, fetchedAt: new Date().toISOString(),
-            ...inspectStopMonitoring(payload, line, lineRef)
-          }, 200, ttl);
+          // Ne pas mettre en cache une réponse SIRI mal formée.
+          inspectStopMonitoring(payload);
+          return json({ fetchedAt: new Date().toISOString(), payload }, 200, ttl);
         });
+        const { fetchedAt, payload } = await stored.json();
+        // Une lecture du cache ne prolonge ni la fraîcheur ni le TTL HTTP.
+        const remaining = Math.max(0, Math.min(ttl,
+          Math.floor((Date.parse(fetchedAt) + ttl * 1000 - Date.now()) / 1000)));
+        return json({ ref, fetchedAt, ...inspectStopMonitoring(payload, line, lineRef) }, 200, remaining);
       }
       return problem("ROUTE_INCONNUE", 404);
     } catch (err) {

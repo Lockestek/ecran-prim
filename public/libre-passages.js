@@ -1,5 +1,7 @@
+import { normalizeRef } from "./stop-ref.js";
+
 // Champs PRIM utilisés par la vue en trois lignes.
-// La configuration des groupes ne sert qu'à filtrer les directions.
+// La configuration des groupes sert à filtrer la ligne et les directions.
 function fieldText(value) {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -10,13 +12,25 @@ export function normalizeDestination(text) {
     .replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+// Une promesse par quai et par cycle, partagée même entre cartes parallèles.
+export function fetchStopOnce(requests, ref, getJSON) {
+  const key = normalizeRef(ref);
+  if (!key) return Promise.reject(new Error("REFERENCE_ARRET_INVALIDE"));
+  if (!requests.has(key)) {
+    requests.set(key, getJSON("/api/libre?ref=" + encodeURIComponent(key)));
+  }
+  return requests.get(key);
+}
+
 export function passagesFromLibre(result, group, now = Date.now()) {
-  if (result.line !== group.line || !Array.isArray(result.passages)) {
+  if ((result.line !== null && result.line !== group.line) || !Array.isArray(result.passages)) {
     throw new Error("FORMAT_LIBRE_INVALIDE");
   }
 
   const arrivals = [];
   for (const visit of result.passages) {
+    if (visit.lineRef !== group.lineRef &&
+        fieldText(visit.publishedLineName).replace(/\s/g, "").toUpperCase() !== group.line) continue;
     const status = fieldText(visit.departureStatus).toLowerCase();
     if (status === "cancelled" || status === "canceled") continue;
 

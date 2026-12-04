@@ -4,11 +4,11 @@
 
 ## 1. Fonctionnement
 
-Écran public de prochains passages des lignes **163, 175 et 178**, basé exclusivement sur les réponses PRIM/SIRI. Cinq cartes directionnelles sont réparties en trois sections repliables, ouvertes par défaut : **Europe**, **Plaisance** et **Soljenitsyne**. Les lignes 175 et 178 à Europe utilisent la même référence PRIM (`IDFM:36863`) ; la correspondance avec le quai physique reste à confirmer.
+Écran public de prochains passages des lignes **73, 163, 175 et 178**, basé exclusivement sur les réponses PRIM/SIRI. Sept cartes directionnelles sont réparties en quatre sections repliables, ouvertes par défaut : **Charlebourg**, **Europe**, **Plaisance** et **Soljenitsyne**. Les lignes 175 et 178 à Europe utilisent la même référence PRIM (`IDFM:36863`) ; la correspondance avec le quai physique reste à confirmer.
 
 Les éléments principaux sont :
 - `public/index.html`, `public/style.css`, `public/app.js` : interface et actualisation navigateur, fond sombre, cartes claires, mise en page mobile.
-- `shared/services.js` : définition des cinq cartes, références, lignes et filtres de destination ; contrôle des doublons par ligne, références et critères de direction.
+- `shared/services.js` : définition des cartes, références, lignes et filtres de destination ; contrôle des doublons par ligne, références et critères de direction.
 - `public/app.js` conserve un tableau d'objets d'état (un par carte), utilisés directement pour les rafraîchissements et le rendu ; aucun identifiant de service n'est nécessaire.
 - `worker/src/index.js` : routage HTTP, cache Cloudflare, accès à PRIM et réponse JSON.
 - `shared/siri.js` : normalisation des références de quai.
@@ -18,18 +18,18 @@ Les éléments principaux sont :
 
 ```text
 Navigateur
-  ├─ GET /api/config       → configuration des cinq cartes
-  └─ GET /api/libre?line=...&ref=... (une requête par ligne + quai et par cycle)
+  ├─ GET /api/config       → configuration des cartes
+  └─ GET /api/libre?ref=... (une requête par quai normalisé et par cycle)
            │
            ▼
     Cloudflare Worker
       ├─ normalise MonitoringRef
       ├─ vérifie caches.default (TTL configurable pour /api/libre, 120 s par défaut)
       ├─ GET PRIM stop-monitoring avec secret PRIM_API_KEY
-      └─ filtre la ligne, restitue les observations SIRI
+      └─ stocke le SIRI brut par quai, puis applique le filtre éventuel
            │
            ▼
-    Navigateur : sélectionne la destination de chaque carte,
+    Navigateur : sélectionne la ligne et la destination de chaque carte,
     élimine annulations et temps périmés, dédoublonne,
     trie et affiche deux prochains passages par direction par défaut (valeur configurable).
 ```
@@ -80,7 +80,7 @@ https://prim.14ffffff.com/api/libre?lineRef=C01108&ref=IDFM:483463
 https://prim.14ffffff.com/api/diagnostics
 ```
 
-`/api/libre` normalise le nom de ligne éventuel (alphanumérique, 1 à 8 caractères), la référence SIRI de ligne éventuelle (`C01108` ou `STIF:Line::C01108:`) et la référence du quai, puis met en cache la requête canonique par quai et filtre. Sa réponse contient notamment `ref`, `fetchedAt`, `line`, `expectedLineRef`, `totalVisits`, `matchedVisits`, `observedLines`, `destinations`, `passages` (sans troncature locale) et `truncated` (false). Sans filtre, `line` et `expectedLineRef` valent null. En mode `lineRef`, `line` vaut null et `expectedLineRef` contient la référence normalisée. Un nom inconnu sans `PublishedLineName` correspondant ne permet pas de reconnaître la ligne : le champ `note` recommande la référence directe ou le quai entier. Le filtrage de la **direction** reste assuré par le navigateur. La clé interne du cache `/api/libre` inclut `_cache_ttl`, pour isoler les anciennes entrées lorsque la durée change. Les paramètres internes `_cache_ttl` et `_cache_version` ne sont pas transmis à PRIM.
+`/api/libre` normalise le nom de ligne éventuel (alphanumérique, 1 à 8 caractères), la référence SIRI de ligne éventuelle (`C01108` ou `STIF:Line::C01108:`) et la référence du quai, puis met en cache la réponse SIRI brute par quai normalisé, indépendamment du filtre. Sa réponse contient notamment `ref`, `fetchedAt`, `line`, `expectedLineRef`, `totalVisits`, `matchedVisits`, `observedLines`, `destinations`, `passages` (sans troncature locale) et `truncated` (false). Sans filtre, `line` et `expectedLineRef` valent null. En mode `lineRef`, `line` vaut null et `expectedLineRef` contient la référence normalisée. Un nom inconnu sans `PublishedLineName` correspondant ne permet pas de reconnaître la ligne : le champ `note` recommande la référence directe ou le quai entier. Pour l'écran, le filtrage de la **ligne et de la direction** est assuré par le navigateur à partir du quai entier. La clé interne du cache `/api/libre` inclut `_cache_ttl`, pour isoler les anciennes entrées lorsque la durée change. Les paramètres internes `_cache_ttl` et `_cache_version` ne sont pas transmis à PRIM.
 
 La normalisation accepte une référence `STIF:StopPoint:Q:<id>:`, `STIF:StopArea:SP:<id>:`, `IDFM:<id>`, `stop_point:IDFM:<id>` ou un identifiant numérique. Les formes `IDFM:<id>` sont converties en références de **quai candidates**, sans prouver qu'il s'agit d'un `arrid` physique.
 
@@ -88,6 +88,8 @@ La normalisation accepte une référence `STIF:StopPoint:Q:<id>:`, `STIF:StopAre
 
 | Ligne | Arrêt / direction | `ref` |
 | --- | --- | --- |
+| 163 | Charlebourg → Porte de Clichy | `IDFM:27227` |
+| 73 | Charlebourg → Musée d'Orsay | `IDFM:483463` |
 | 175 | Soljenitsyne → Les Bruyères | `IDFM:37781` |
 | 175 | Europe → Porte de Saint-Cloud | `IDFM:36863` |
 | 178 | Europe → La Défense | `IDFM:36863` |
@@ -96,7 +98,7 @@ La normalisation accepte une référence `STIF:StopPoint:Q:<id>:`, `STIF:StopAre
 
 **Nommage :** pour `IDFM:36863` (lignes 175 et 178), le nom d'arrêt à retenir est **Europe**, et non « Courbevoie – Europe ». Le nom d'arrêt affiché provient du champ `name: "Europe"` de `BOARD_CONFIG.stops`.
 
-Les cinq services utilisent quatre références distinctes. Les requêtes `/api/libre` et leurs entrées de cache restent distinctes par couple ligne/référence : cinq requêtes lors d'un cycle complet, dont deux pour Europe ; le nombre d'appels amont dépend du cache.
+Les sept services utilisent six références distinctes. Le navigateur effectue six requêtes par cycle complet, dont une seule pour Europe, même à cache froid. Le Worker mutualise aussi les requêtes successives par quai entre les trois modes de l'API. Le Cache API est local au centre de données : des requêtes simultanées de clients indépendants à cache froid peuvent encore provoquer plusieurs appels PRIM.
 
 Les deux correspondances de la **163 Plaisance** sont confirmées au niveau **ligne + destination SIRI**. Pour les trois autres groupes, l'attribution quai/sens et la nature physique de la référence restent à vérifier. Les détails et la méthode de validation se trouvent dans [STOP_MAPPING.md](STOP_MAPPING.md).
 
@@ -106,10 +108,10 @@ Les deux correspondances de la **163 Plaisance** sont confirmées au niveau **li
 - L'actualisation automatique a lieu toutes les **`AUTO_REFRESH_INTERVAL_SECONDS`** (180 s par défaut, 60–3600 s) tant que l'onglet est visible.
 - Elle s'arrête après **`AUTO_REFRESH_ACTIVE_MINUTES` minutes réelles** (15 min par défaut, 1–1440 min), même si l'onglet était masqué ; le bouton devient jaune (« Reprendre l'actualisation »).
 - Les trois paramètres sont lus dans `env` à l'exécution du Worker, validés et transmis par `/api/config` sans cache. La page initialise les minuteries après réception de la configuration.
-- Le cache de `/api/libre` est piloté par `LIBRE_CACHE_TTL_SECONDS` (120 s par défaut ; 0–3600 s). La valeur contrôle aussi bien `caches.default` que l'en-tête HTTP `Cache-Control`. Avec 0, le Worker ne lit ni n'écrit le cache. Le cache du diagnostic `/api/diagnostics` reste indépendant.
+- Le cache de `/api/libre` est piloté par `LIBRE_CACHE_TTL_SECONDS` (120 s par défaut ; 0–3600 s). La valeur contrôle la durée de conservation du SIRI brut dans `caches.default` ; le `Cache-Control` de la réponse finale est borné au TTL restant. Avec 0, le Worker ne lit ni n'écrit le cache. Le cache du diagnostic `/api/diagnostics` reste indépendant.
 - Un clic sur le bouton jaune recharge les données et démarre une nouvelle période configurée. Un clic sur « Actualiser » durant la période active ne la prolonge pas.
 - Le retour à un onglet visible pendant la période active déclenche un rafraîchissement ; l'horloge et les comptes à rebours sont recalculés toutes les **15 s**, fuseau `Europe/Paris`.
-- `fetch(..., { cache: "no-store" })` côté navigateur n'invalide pas `caches.default` côté Worker. Le champ `fetchedAt` indique quand PRIM a réellement été interrogée ; les réponses réussies sont stockées jusqu'à leur TTL.
+- `fetch(..., { cache: "no-store" })` côté navigateur n'invalide pas `caches.default` côté Worker. Le champ `fetchedAt` indique quand PRIM a réellement été interrogée ; les réponses SIRI valides sont stockées jusqu'à leur TTL ; `fetchedAt` reste identique pour tous les filtres partageant cette entrée.
 - Timeout réseau vers PRIM : **12 s**. Les erreurs amont sont répercutées avec un code d'erreur HTTP/JSON, notamment 429 si quota atteint.
 
 ## 6. Sécurité et exploitation
@@ -136,7 +138,7 @@ npm run deploy
 
 La CI exécute `npm test` hors ligne pour tous les événements. Pour les PR internes hors Dependabot, elle attend le check Cloudflare Workers Builds réussi pour le SHA source, puis construit l'alias Preview permanent à partir du nom de branche (minuscules, caractères non DNS remplacés par des tirets) : `https://<branche>-ecran-prim.helloscript.workers.dev`. Les noms incompatibles ou trop longs pour un label DNS sont rejetés explicitement. Elle exécute `npm run test:api` via `WORKER_BASE_URL` et les secrets `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`, sans lire les commentaires GitHub ni utiliser une URL de commit. Un appel par couple ligne/référence distinct ; HTTP 200 et JSON conforme sans erreur requis, zéro passage accepté. Aucun repli production. L'alias pointe vers le dernier déploiement de la branche et ne garantit pas une version immuable. Les pushes sur main, déclenchements manuels et PR externes ne lancent que la syntaxe. Hors CI, fournir l'URL Preview de branche et les deux secrets pour `npm run test:api`. Si le build n'est pas confirmé après dix minutes, la CI échoue.
 
-Après publication, contrôler `/api/config`, `/api/diagnostics`, chaque couple ligne/ref et le rendu des cinq cartes sur ordinateur et mobile. Pour ajouter une ligne ou un arrêt, suivre [STOP_MAPPING.md](STOP_MAPPING.md).
+Après publication, contrôler `/api/config`, `/api/diagnostics`, chaque couple ligne/ref et le rendu des cartes sur ordinateur et mobile. Pour ajouter une ligne ou un arrêt, suivre [STOP_MAPPING.md](STOP_MAPPING.md).
 
 ## 7. Fichiers de référence
 

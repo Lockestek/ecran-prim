@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BOARD_CONFIG } from "../shared/services.js";
 import { normalizeRef } from "../shared/siri.js";
-import { normalizeDestination } from "../public/libre-passages.js";
+import { normalizeDestination, fetchStopOnce, passagesFromLibre } from "../public/libre-passages.js";
 import { inspectStopMonitoring, normalizeLineRef } from "../shared/test-ref.js";
 import worker from "../worker/src/index.js";
 
@@ -103,4 +103,86 @@ test("Worker : modes universels et validation des filtres sans appel PRIM réel"
     assert.equal((await request(query)).status, 400);
   }
   assert.equal(calls, 5);
+});
+
+test("Navigateur : un appel par quai normalisé et filtrage des lignes", async () => {
+  const requests = new Map();
+  let calls = 0;
+  const now = Date.parse("2026-12-04T13:00:00Z");
+  const result = { line: null, passages: [
+    { lineRef: knownRef, destinationName: "Centre", expectedDepartureTime: "2026-12-04T13:10:00Z" },
+    { lineRef: unknownRef, destinationName: "Centre", expectedDepartureTime: "2026-12-04T13:20:00Z" },
+    { lineRef: "STIF:Line::C09998:", publishedLineName: "X99", destinationName: "Centre", expectedDepartureTime: "2026-12-04T13:30:00Z" }
+  ] };
+  const getJSON = async () => { calls++; return result; };
+  const [a, b, c] = await Promise.all([
+    fetchStopOnce(requests, "IDFM:483463", getJSON),
+    fetchStopOnce(requests, "STIF:StopPoint:Q:483463:", getJSON),
+    fetchStopOnce(requests, "483463", getJSON)
+  ]);
+  assert.equal(calls, 1);
+  assert.equal(a, b);
+  assert.equal(a, c);
+  const directions = [{ id: "centre", matches: ["centre"] }];
+  assert.deepEqual(passagesFromLibre(a, { line: knownLine, lineRef: knownRef, directions }, now).map(p => p.at), ["2026-12-04T13:10:00.000Z"]);
+  assert.deepEqual(passagesFromLibre(b, { line: "X98", lineRef: unknownRef, directions }, now).map(p => p.at), ["2026-12-04T13:20:00.000Z"]);
+  assert.equal(passagesFromLibre(c, { line: "X99", lineRef: "STIF:Line::C00000:", directions }, now).length, 1);
+  await fetchStopOnce(requests, "IDFM:27227", getJSON);
+  assert.equal(calls, 2);
+  await fetchStopOnce(new Map(), "IDFM:483463", getJSON);
+  assert.equal(calls, 3);
+});
+
+test("Worker : cache partagé entre filtres, TTL et quais distincts", async t => {
+  const entries = new Map();
+  let calls = 0;
+  let now = Date.parse("2026-12-04T13:00:00Z");
+  const RealDate = Date;
+  t.mock.method(Date, "now", () => now);
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "caches");
+  Object.defineProperty(globalThis, "caches", { configurable: true, value: { default: {
+    async match(request) {
+      const entry = entries.get(request.url);
+      return entry && entry.expires > now ? entry.response.clone() : undefined;
+    },
+    async put(request, response) {
+      entries.set(request.url, { response: response.clone(), expires: now + Number(response.headers.get("Cache-Control").split("=")[1]) * 1000 });
+    }
+  } } });
+  t.after(() => previous ? Object.defineProperty(globalThis, "caches", previous) : delete globalThis.caches);
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    return new Response(JSON.stringify(payload));
+  });
+  const request = async (query, ttl = "120", ref = "IDFM:483463") => {
+    const pending = [];
+    const response = await worker.fetch(new Request("https://example.test/api/libre?ref=" + encodeURIComponent(ref) + query),
+      { PRIM_API_KEY: "test", LIBRE_CACHE_TTL_SECONDS: ttl }, { waitUntil: p => pending.push(p) });
+    await Promise.all(pending);
+    assert.equal(response.status, 200);
+    return { data: await response.json(), header: response.headers.get("Cache-Control") };
+  };
+  // Date réelle pour fetchedAt ; horloge simulée alignée sur cette date.
+  now = new RealDate().getTime();
+  const first = await request("&line=" + knownLine);
+  now += 30000;
+  const second = await request("&lineRef=C09999", "120", "STIF:StopPoint:Q:483463:");
+  const all = await request("");
+  assert.equal(calls, 1);
+  assert.equal(first.data.fetchedAt, second.data.fetchedAt);
+  assert.equal(second.data.fetchedAt, all.data.fetchedAt);
+  assert.equal(first.data.matchedVisits, 1);
+  assert.equal(second.data.passages[0].lineRef, unknownRef);
+  assert.equal(all.data.matchedVisits, 3);
+  assert.ok(Number(second.header.split("=")[1]) <= 90);
+  await request("", "120", "IDFM:27227");
+  assert.equal(calls, 2);
+  await request("", "60");
+  assert.equal(calls, 3);
+  assert.equal((await request("", "0")).header, "no-store");
+  await request("", "0");
+  assert.equal(calls, 5);
+  now += 120000;
+  await request("");
+  assert.equal(calls, 6);
 });
