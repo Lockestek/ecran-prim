@@ -1,6 +1,6 @@
 import { BOARD_CONFIG } from "./services.js";
 
-// Une nouvelle ligne ne nécessite plus de modification dans ce module.
+// Mapping utilisé uniquement pour le filtrage par nom des lignes configurées.
 export const LINE_REFS = Object.fromEntries(
   Object.entries(BOARD_CONFIG.lines).map(([line, settings]) => [line, settings.lineRef])
 );
@@ -12,12 +12,18 @@ function siriText(input) {
   return "";
 }
 
-/** Inspection du SIRI PRIM sans prédéfinir de groupe ni de destination. */
-export function inspectStopMonitoring(payload, line) {
+export function normalizeLineRef(input) {
+  const value = String(input ?? "").trim().toUpperCase();
+  const match = value.match(/^(?:STIF:LINE::)?(C[0-9]+):?$/);
+  return match ? `STIF:Line::${match[1]}:` : null;
+}
+
+/** Inspection du SIRI PRIM : quai entier, nom de ligne ou LineRef explicite. */
+export function inspectStopMonitoring(payload, line = null, requestedLineRef = null) {
   const deliveries = payload?.Siri?.ServiceDelivery?.StopMonitoringDelivery;
   if (!Array.isArray(deliveries)) throw new Error("FORMAT_SIRI_INVALIDE");
 
-  const expectedLineRef = LINE_REFS[line] || null;
+  const expectedLineRef = requestedLineRef || (line && LINE_REFS[line]) || null;
   const visits = [];
   for (const delivery of deliveries) {
     const monitored = delivery?.MonitoredStopVisit ?? [];
@@ -31,8 +37,8 @@ export function inspectStopMonitoring(payload, line) {
       const destinationName = siriText(journey.DestinationName) || null;
       const destinationDisplay = siriText(call.DestinationDisplay) || null;
       const normalizedLineName = publishedLineName?.replace(/\s/g, "").toUpperCase();
-      const matchesLine = (expectedLineRef && lineRef === expectedLineRef) ||
-        normalizedLineName === line;
+      const matchesLine = requestedLineRef ? lineRef === requestedLineRef
+        : !line || (expectedLineRef && lineRef === expectedLineRef) || normalizedLineName === line;
       visits.push({
         matchesLine: !!matchesLine,
         lineRef, publishedLineName, directionName, destinationName,
@@ -60,10 +66,12 @@ export function inspectStopMonitoring(payload, line) {
     matchedVisits: matching.length,
     observedLines,
     destinations: [...new Set(matching.map(v => v.destination).filter(Boolean))],
-    passages: matching.slice(0, 30).map(({ matchesLine, ...entry }) => entry),
-    truncated: matching.length > 30,
+    passages: matching.map(({ matchesLine, ...entry }) => entry),
+    truncated: false,
     note: matching.length === 0
-      ? "Aucun passage observé pour cette ligne ; cela ne prouve pas que le quai soit invalide."
+      ? line && !expectedLineRef
+        ? "Ligne non configurée et aucun PublishedLineName correspondant ; utiliser lineRef ou interroger le quai sans filtre."
+        : "Aucun passage observé ; cela ne prouve pas que le quai soit invalide."
       : "Vérifier la destination et le quai physique avant de valider cette référence."
   };
 }

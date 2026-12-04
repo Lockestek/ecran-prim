@@ -1,6 +1,6 @@
 import { BOARD_CONFIG, GROUPS } from "../../shared/services.js";
 import { normalizeRef } from "../../shared/siri.js";
-import { inspectStopMonitoring } from "../../shared/test-ref.js";
+import { inspectStopMonitoring, normalizeLineRef } from "../../shared/test-ref.js";
 
 const PRIM = "https://prim.iledefrance-mobilites.fr/marketplace";
 
@@ -107,12 +107,17 @@ export default {
       // Clé PRIM conservée côté Worker ; TTL du cache configurable pour /api/libre.
       if (url.pathname === "/api/libre") {
         if (request.method !== "GET") return problem("METHODE_NON_AUTORISEE", 405);
-        const line = (url.searchParams.get("line") || "").trim().toUpperCase();
+        const line = url.searchParams.has("line") ? url.searchParams.get("line").trim().toUpperCase() : null;
+        const lineRef = normalizeLineRef(url.searchParams.get("lineRef"));
         const ref = normalizeRef(url.searchParams.get("ref"));
-        if (!/^[A-Z0-9]{1,8}$/.test(line)) return problem("LIGNE_INVALIDE", 400);
+        if (line !== null && !/^[A-Z0-9]{1,8}$/.test(line)) return problem("LIGNE_INVALIDE", 400);
+        if (url.searchParams.has("lineRef") && !lineRef) return problem("REFERENCE_LIGNE_INVALIDE", 400);
+        if (line !== null && lineRef) return problem("FILTRES_LIGNE_INCOMPATIBLES", 400);
         if (!ref) return problem("REFERENCE_ARRET_INVALIDE", 400);
         const canonical = new URL("/api/libre", url.origin);
-        canonical.searchParams.set("line", line);
+        if (line !== null) canonical.searchParams.set("line", line);
+        if (lineRef) canonical.searchParams.set("lineRef", lineRef);
+        canonical.searchParams.set("_cache_version", "2");
         canonical.searchParams.set("ref", ref);
         const ttl = configuredInteger(env.LIBRE_CACHE_TTL_SECONDS, 120, 0, 3600);
         // Le TTL entre dans la clé interne du Cache API : pas d'ancienne entrée
@@ -124,7 +129,7 @@ export default {
           const payload = await primFetch(api.toString(), env);
           return json({
             ref, fetchedAt: new Date().toISOString(),
-            ...inspectStopMonitoring(payload, line)
+            ...inspectStopMonitoring(payload, line, lineRef)
           }, 200, ttl);
         });
       }

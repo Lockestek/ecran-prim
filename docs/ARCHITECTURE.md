@@ -12,7 +12,7 @@ Les éléments principaux sont :
 - `public/app.js` conserve un tableau d'objets d'état (un par carte), utilisés directement pour les rafraîchissements et le rendu ; aucun identifiant de service n'est nécessaire.
 - `worker/src/index.js` : routage HTTP, cache Cloudflare, accès à PRIM et réponse JSON.
 - `shared/siri.js` : normalisation des références de quai.
-- `shared/test-ref.js` : inspection SIRI par ligne, sans groupe imposé.
+- `shared/test-ref.js` : inspection SIRI du quai entier ou filtrée par nom/référence de ligne, sans groupe imposé.
 
 ### Flux réellement implémenté
 
@@ -36,7 +36,7 @@ Navigateur
 
 L'API amont est `https://prim.iledefrance-mobilites.fr/marketplace/stop-monitoring?MonitoringRef=...`. L'en-tête `apikey` n'est envoyé que du Worker vers PRIM. Le navigateur ne reçoit pas le secret.
 
-Le Worker reconnaît les lignes à partir de leur `LineRef` ou du `PublishedLineName` :
+Le mode historique `line` reconnaît les lignes à partir de leur `LineRef` configurée ou du `PublishedLineName`. Le mode `lineRef` filtre directement sur la référence SIRI et le mode sans filtre restitue tous les passages du quai, indépendamment de `BOARD_CONFIG.lines`. Les lignes configurées sont :
 - **163** : `STIF:Line::C01185:`
 - **175** : `STIF:Line::C01196:`
 - **178** : `STIF:Line::C01199:`
@@ -69,16 +69,18 @@ Le navigateur filtre ensuite les sens en comparant `destinationDisplay`, `destin
 | Endpoint | Paramètres | Réponse / utilisation | Cache Worker |
 | --- | --- | --- | --- |
 | `/api/config` | aucun | `groups`, `display`, `refreshSeconds`, `autoRefreshActiveMinutes`, `libreCacheSeconds`, `keyConfigured` | aucun |
-| `/api/libre` | `line`, `ref` | Toutes les observations de la ligne pour le quai ; source de la page principale | `LIBRE_CACHE_TTL_SECONDS` (défaut 120 s) |
+| `/api/libre` | `ref` obligatoire ; `line` ou `lineRef` facultatifs et exclusifs | Observations du quai entier ou filtrées par ligne ; source de la page principale | `LIBRE_CACHE_TTL_SECONDS` (défaut 120 s) |
 | `/api/diagnostics` | aucun | Statut de la connexion PRIM, validité SIRI et latence (référence sonde `STIF:StopPoint:Q:463158:`) | 5 min |
 
 Exemples :
 ```text
 https://prim.14ffffff.com/api/libre?line=175&ref=IDFM:36863
+https://prim.14ffffff.com/api/libre?ref=IDFM:483463
+https://prim.14ffffff.com/api/libre?lineRef=C01108&ref=IDFM:483463
 https://prim.14ffffff.com/api/diagnostics
 ```
 
-`/api/libre` normalise la ligne (alphanumérique, 1 à 8 caractères) et la référence, puis met en cache la paire canonique `line/ref`. Sa réponse contient notamment `ref`, `fetchedAt`, `line`, `expectedLineRef`, `totalVisits`, `matchedVisits`, `observedLines`, `destinations`, `passages` (au plus 30) et `truncated`. Le filtrage de la **direction** reste assuré par le navigateur. La clé interne du cache `/api/libre` inclut `_cache_ttl`, pour isoler les anciennes entrées lorsque la durée change. Ce paramètre n'est pas transmis à PRIM.
+`/api/libre` normalise le nom de ligne éventuel (alphanumérique, 1 à 8 caractères), la référence SIRI de ligne éventuelle (`C01108` ou `STIF:Line::C01108:`) et la référence du quai, puis met en cache la requête canonique par quai et filtre. Sa réponse contient notamment `ref`, `fetchedAt`, `line`, `expectedLineRef`, `totalVisits`, `matchedVisits`, `observedLines`, `destinations`, `passages` (sans troncature locale) et `truncated` (false). Sans filtre, `line` et `expectedLineRef` valent null. En mode `lineRef`, `line` vaut null et `expectedLineRef` contient la référence normalisée. Un nom inconnu sans `PublishedLineName` correspondant ne permet pas de reconnaître la ligne : le champ `note` recommande la référence directe ou le quai entier. Le filtrage de la **direction** reste assuré par le navigateur. La clé interne du cache `/api/libre` inclut `_cache_ttl`, pour isoler les anciennes entrées lorsque la durée change. Les paramètres internes `_cache_ttl` et `_cache_version` ne sont pas transmis à PRIM.
 
 La normalisation accepte une référence `STIF:StopPoint:Q:<id>:`, `STIF:StopArea:SP:<id>:`, `IDFM:<id>`, `stop_point:IDFM:<id>` ou un identifiant numérique. Les formes `IDFM:<id>` sont converties en références de **quai candidates**, sans prouver qu'il s'agit d'un `arrid` physique.
 

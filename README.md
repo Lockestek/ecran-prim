@@ -22,7 +22,9 @@ Les directions Plaisance sont confirmées par les réponses PRIM du 19 novembre 
 
 ## API
 
-- **`GET /api/libre?line=175&ref=IDFM:36863`** : interrogation libre par ligne/référence, sans groupe. Retourne `passages`, `destinations`, `observedLines`, `totalVisits`, `matchedVisits`.
+- **`GET /api/libre?ref=IDFM:483463`** : tous les passages du quai retournés par PRIM, sans filtre de ligne.
+- **`GET /api/libre?lineRef=C01108&ref=IDFM:483463`** : filtrage direct par référence SIRI (forme courte ou `STIF:Line::C01108:`), même pour une ligne absente de la configuration.
+- **`GET /api/libre?line=175&ref=IDFM:36863`** : filtrage historique par ligne configurée ou `PublishedLineName` fourni par PRIM. Si le nom est absent et la ligne non configurée, utiliser `lineRef` ou le mode sans filtre. `line` et `lineRef` sont exclusifs. Les trois modes retournent `passages`, `destinations`, `observedLines`, `totalVisits`, `matchedVisits`, sans limitation locale à 30 passages.
 - `GET /api/config` : configuration des cinq cartes et métadonnées.
 - `GET /api/diagnostics` : diagnostic technique de la connexion PRIM.
 
