@@ -89,7 +89,7 @@ function renderGroup(group, parent) {
       lineBadge.style.backgroundColor = group.badge.background;
       lineBadge.style.color = group.badge.color;
     }
-    const heading = el("h3", "destination", direction.fallbackLabel || "Direction indisponible");
+    const heading = el("h3", "destination", direction);
     top.append(lineBadge, heading);
     section.append(top);
 
@@ -100,7 +100,7 @@ function renderGroup(group, parent) {
       rows.append(row);
     }
     section.append(rows);
-    directions.set(direction.id, { heading, rows });
+    directions.set(direction, { heading, rows });
     card.append(section);
   }
 
@@ -111,9 +111,9 @@ function renderGroup(group, parent) {
 function renderPassages(item) {
   const { passages, group, directions, error } = item;
   for (const direction of group.directions) {
-    const { heading, rows } = directions.get(direction.id);
-    const selected = nextPassages(passages, direction.id, CARD_DISPLAY.passagesPerDirection);
-    heading.textContent = selected[0]?.directionName || direction.fallbackLabel || "Direction indisponible";
+    const { heading, rows } = directions.get(direction);
+    const selected = nextPassages(passages, direction, CARD_DISPLAY.passagesPerDirection);
+    heading.textContent = selected[0]?.directionName || direction;
     const rowNodes = [...rows.children];
     for (let index = 0; index < rowNodes.length; index++) {
       const row = rowNodes[index];
@@ -158,7 +158,7 @@ async function refreshGroup(item, requestCache) {
   const merged = new Map();
   for (const result of good) {
     for (const p of passagesFromLibre(result, item.group)) {
-      merged.set(p.directionId + "|" + p.at + "|" + p.directionName + "|" + p.destinationName, p);
+      merged.set(p.at + "|" + p.directionName + "|" + p.destinationName, p);
     }
   }
   item.passages = [...merged.values()];

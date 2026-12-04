@@ -20,7 +20,7 @@ La présentation par défaut reste : **2 passages, minutes restantes uniquement,
 
 Le navigateur interroge le quai entier via `/api/libre?ref=...` une seule fois par référence normalisée et par cycle, puis filtre localement la ligne et la direction. Les cartes 175 et 178 à Europe partagent ainsi une seule requête (`IDFM:36863`).
 
-Les directions Plaisance sont confirmées par les réponses PRIM du 19 novembre 2026. La carte Porte de Clichy consulte `/api/libre?line=163&ref=IDFM:483464` et la carte Nanterre – Préfecture RER consulte `/api/libre?line=163&ref=IDFM:26967`. Le navigateur filtre les destinations en tenant compte des noms complets et abrégés (par exemple `Nant.pref. RER`). Aucun horaire n'est simulé.
+Pour chaque service, `directions` est un tableau de noms correspondant à `passages[].directionName` (`MonitoredVehicleJourney.DirectionName` dans PRIM), par exemple `directions: ["Porte de Clichy"]`. Le navigateur compare les noms complets après normalisation de la casse, des accents et de la ponctuation. Les terminus affichés proviennent toujours de PRIM et ne participent pas au filtrage du sens.
 
 ## API
 
@@ -30,7 +30,7 @@ Les directions Plaisance sont confirmées par les réponses PRIM du 19 novembre 
 - `GET /api/config` : configuration des cartes et métadonnées.
 - `GET /api/diagnostics` : diagnostic technique de la connexion PRIM.
 
-Les routes `/api/passages` et `/api/discover` sont supprimées ; elles retournent désormais `404 ROUTE_INCONNUE` après déploiement. La page principale utilise uniquement `/api/libre`, filtre les terminus dans le navigateur, ignore les courses annulées, et affiche jusqu'à deux passages par direction (réglage configurable). Elle utilise deux références de quais distinctes pour les deux sens de Plaisance.
+Les routes `/api/passages` et `/api/discover` sont supprimées ; elles retournent désormais `404 ROUTE_INCONNUE` après déploiement. La page principale utilise uniquement `/api/libre`, filtre les directions dans le navigateur, ignore les courses annulées, et affiche jusqu'à deux passages par direction (réglage configurable). Elle utilise deux références de quais distinctes pour les deux sens de Plaisance.
 
 La clé `PRIM_API_KEY` ne quitte jamais le Worker. Cache Worker de 120 s par défaut sur `/api/libre`, mutualisé par quai normalisé avant filtrage. Les requêtes successives pour différentes lignes du même quai réutilisent le même SIRI brut et le même `fetchedAt`. Par défaut, le navigateur actualise toutes les 180 s pendant 15 min au maximum ; le bouton jaune relance une nouvelle session. Ces trois paramètres sont pilotés par les variables runtime du Worker. L'API libre est publique : ajouter authentification ou limitation de débit pour protéger le quota PRIM.
 

@@ -6,7 +6,7 @@ function fieldText(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-export function normalizeDestination(text) {
+export function normalizeDirectionName(text) {
   return String(text || "").normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, " ").trim();
@@ -27,6 +27,7 @@ export function passagesFromLibre(result, group, now = Date.now()) {
     throw new Error("FORMAT_LIBRE_INVALIDE");
   }
 
+  const directions = new Set(group.directions.map(normalizeDirectionName));
   const arrivals = [];
   for (const visit of result.passages) {
     if (visit.lineRef !== group.lineRef &&
@@ -34,16 +35,9 @@ export function passagesFromLibre(result, group, now = Date.now()) {
     const status = fieldText(visit.departureStatus).toLowerCase();
     if (status === "cancelled" || status === "canceled") continue;
 
-    // Comparer les libellés PRIM complets et abrégés uniquement pour
-    // identifier le bon sens, sans les substituer au contenu affiché.
-    const names = [
-      visit.destinationDisplay, visit.destinationName,
-      visit.directionName, visit.destination
-    ].map(normalizeDestination).filter(Boolean);
-    const direction = group.directions.find(d =>
-      d.matches.some(word => names.some(name =>
-        name.includes(normalizeDestination(word)))));
-    if (!direction) continue;
+    // Seul DirectionName identifie le sens ; les terminus ne servent pas au mapping.
+    const directionName = fieldText(visit.directionName);
+    if (!directionName || !directions.has(normalizeDirectionName(directionName))) continue;
 
     const rawTime = visit.expectedDepartureTime || visit.expectedArrivalTime ||
       visit.aimedDepartureTime;
@@ -51,9 +45,8 @@ export function passagesFromLibre(result, group, now = Date.now()) {
     if (!Number.isFinite(atMs) || atMs < now - 90000) continue;
 
     arrivals.push({
-      directionId: direction.id,
       // Chaque champ vient de la visite PRIM correspondante.
-      directionName: fieldText(visit.directionName),
+      directionName,
       destinationName: fieldText(visit.destinationName) ||
         fieldText(visit.destinationDisplay),
       at: new Date(atMs).toISOString(),
@@ -63,8 +56,9 @@ export function passagesFromLibre(result, group, now = Date.now()) {
   return arrivals;
 }
 
-export function nextPassages(passages, directionId, limit = 2) {
-  return passages.filter(p => p.directionId === directionId)
+export function nextPassages(passages, direction, limit = 2) {
+  const name = normalizeDirectionName(direction);
+  return passages.filter(p => normalizeDirectionName(p.directionName) === name)
     .sort((a, b) => a.at.localeCompare(b.at))
     .slice(0, limit);
 }

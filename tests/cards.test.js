@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BOARD_CONFIG } from "../shared/services.js";
+import { BOARD_CONFIG, groupsFromConfig } from "../shared/services.js";
 import { normalizeRef } from "../shared/siri.js";
-import { normalizeDestination, fetchStopOnce, passagesFromLibre } from "../public/libre-passages.js";
+import { normalizeDirectionName, fetchStopOnce, passagesFromLibre, nextPassages } from "../public/libre-passages.js";
 import { inspectStopMonitoring, normalizeLineRef } from "../shared/test-ref.js";
 import worker from "../worker/src/index.js";
 
@@ -34,13 +34,11 @@ test("BOARD_CONFIG : syntaxe et cohérence des cartes", () => {
       assert.ok(Array.isArray(service.refs) && service.refs.length > 0 &&
         service.refs.every(ref => text(ref) && normalizeRef(ref)), "Référence invalide : " + label);
       assert.ok(Array.isArray(service.directions) && service.directions.length > 0, "Directions absentes : " + label);
-      const ids = new Set();
+      const names = new Set();
       for (const direction of service.directions) {
-        assert.ok(object(direction) && text(direction.id) && !ids.has(direction.id), "ID de direction absent ou dupliqué : " + label);
-        ids.add(direction.id);
-        assert.ok(text(direction.fallbackLabel), "fallbackLabel invalide : " + label);
-        assert.ok(Array.isArray(direction.matches) && direction.matches.length > 0 &&
-          direction.matches.every(word => text(word) && normalizeDestination(word)), "matches invalide : " + label);
+        const name = normalizeDirectionName(direction);
+        assert.ok(text(direction) && name && !names.has(name), "Direction absente ou dupliquée : " + label);
+        names.add(name);
       }
     }
   }
@@ -110,9 +108,9 @@ test("Navigateur : un appel par quai normalisé et filtrage des lignes", async (
   let calls = 0;
   const now = Date.parse("2026-12-04T13:00:00Z");
   const result = { line: null, passages: [
-    { lineRef: knownRef, destinationName: "Centre", expectedDepartureTime: "2026-12-04T13:10:00Z" },
-    { lineRef: unknownRef, destinationName: "Centre", expectedDepartureTime: "2026-12-04T13:20:00Z" },
-    { lineRef: "STIF:Line::C09998:", publishedLineName: "X99", destinationName: "Centre", expectedDepartureTime: "2026-12-04T13:30:00Z" }
+    { lineRef: knownRef, directionName: "Centre", destinationName: "Centre", expectedDepartureTime: "2026-12-04T13:10:00Z" },
+    { lineRef: unknownRef, directionName: "Centre", destinationName: "Centre", expectedDepartureTime: "2026-12-04T13:20:00Z" },
+    { lineRef: "STIF:Line::C09998:", publishedLineName: "X99", directionName: "Centre", destinationName: "Centre", expectedDepartureTime: "2026-12-04T13:30:00Z" }
   ] };
   const getJSON = async () => { calls++; return result; };
   const [a, b, c] = await Promise.all([
@@ -123,7 +121,7 @@ test("Navigateur : un appel par quai normalisé et filtrage des lignes", async (
   assert.equal(calls, 1);
   assert.equal(a, b);
   assert.equal(a, c);
-  const directions = [{ id: "centre", matches: ["centre"] }];
+  const directions = ["Centre"];
   assert.deepEqual(passagesFromLibre(a, { line: knownLine, lineRef: knownRef, directions }, now).map(p => p.at), ["2026-12-04T13:10:00.000Z"]);
   assert.deepEqual(passagesFromLibre(b, { line: "X98", lineRef: unknownRef, directions }, now).map(p => p.at), ["2026-12-04T13:20:00.000Z"]);
   assert.equal(passagesFromLibre(c, { line: "X99", lineRef: "STIF:Line::C00000:", directions }, now).length, 1);
@@ -185,4 +183,31 @@ test("Worker : cache partagé entre filtres, TTL et quais distincts", async t =>
   now += 120000;
   await request("");
   assert.equal(calls, 6);
+});
+
+test("Directions : correspondance exacte normalisée sur DirectionName uniquement", () => {
+  const now = Date.parse("2026-12-04T13:00:00Z");
+  const group = { line: knownLine, lineRef: knownRef, directions: ["Nanterre - Préfecture RER", "Porte de Clichy"] };
+  const entry = (directionName, destinationName, time) => ({
+    lineRef: knownRef, directionName, destinationName, destinationDisplay: destinationName,
+    expectedDepartureTime: "2026-12-04T13:" + time + ":00Z"
+  });
+  const result = { line: knownLine, passages: [
+    entry("Nanterre – PREFECTURE RER", "Charlebourg", "10"),
+    entry("Porte de Clichy", "Pte de Clichy", "15"),
+    entry("Autre direction", "Nanterre - Préfecture RER", "20"),
+    entry(null, "Porte de Clichy", "25"),
+    entry("Nanterre - Préfecture RER bis", "Nanterre - Préfecture RER", "30")
+  ] };
+  const passages = passagesFromLibre(result, group, now);
+  assert.equal(passages.length, 2);
+  assert.equal(nextPassages(passages, group.directions[0])[0].directionName, "Nanterre – PREFECTURE RER");
+  assert.equal(nextPassages(passages, group.directions[0])[0].destinationName, "Charlebourg");
+  assert.equal(nextPassages(passages, group.directions[1])[0].destinationName, "Pte de Clichy");
+  assert.equal(normalizeDirectionName("  Nanterre – Préfecture RER "), "nanterre prefecture rer");
+  const config = { lines: BOARD_CONFIG.lines, stops: [{ name: "Test", services: [
+    { line: knownLine, refs: ["IDFM:483463"], directions: ["Nanterre - Préfecture RER"] },
+    { line: knownLine, refs: ["IDFM:483463"], directions: ["NANTERRE – PREFECTURE RER"] }
+  ] }] };
+  assert.throws(() => groupsFromConfig(config), /CARTE_DUPLIQUEE/);
 });

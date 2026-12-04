@@ -121,7 +121,7 @@ https://prim.14ffffff.com/api/libre?line=163&ref=IDFM:26967
 Pour **chaque candidat de quai** :
 
 1. Vérifier `expectedLineRef`, `observedLines` et `matchedVisits` : le quai doit présenter la ligne voulue.
-2. Inspecter `passages[].directionName`, `destinationName` et `destinationDisplay` pour identifier le sens attendu (les abréviations sont fréquentes).
+2. Relever le nom complet `passages[].directionName` pour configurer le sens ; `destinationName` et `destinationDisplay` permettent de vérifier les terminus, mais ne servent pas au mapping.
 3. Relever `monitoringRef`, `expectedQuayRef`, `expectedDepartureTime` et `departureStatus` si disponibles. Les courses annulées ne constituent pas un passage exploitable.
 4. Refaire les observations lorsque la ligne circule et tenir compte de `fetchedAt` (cache de 120 secondes). Un `matchedVisits: 0` ne suffit pas à invalider le quai.
 5. Si possible, vérifier les coordonnées, le côté de rue, le panneau de ligne et le sens de circulation sur place.
@@ -134,7 +134,7 @@ Pour **chaque candidat de quai** :
 2. Relever les `arrid` et coordonnées depuis `arrets` ; croiser `arrets-lignes` pour confirmer la desserte par la ligne.
 3. Tester chaque `STIF:StopPoint:Q:<arrid>:` via `/api/libre` et contrôler `LineRef`, destination et sens.
 4. Consigner dans ce tableau la référence retenue, la preuve SIRI et le niveau de confiance : **candidat / confirmé par SIRI / confirmé physiquement**.
-5. Ajouter l'arrêt et son service dans `BOARD_CONFIG.stops` de `shared/services.js` : `name`, `line`, `refs`, `directions` (avec `id`, `fallbackLabel` et `matches` pour chaque direction).
+5. Ajouter l'arrêt et son service dans `BOARD_CONFIG.stops` de `shared/services.js` : `name`, `line`, `refs`, `directions` (tableau de noms complets observés dans `passages[].directionName`, par exemple `["Porte de Clichy"]`).
 6. Pour afficher une nouvelle ligne, ajouter son `lineRef` dans `BOARD_CONFIG.lines` du même fichier ; cette déclaration n’est pas nécessaire pour le diagnostic direct par `lineRef` ou par quai entier.
 7. Exécuter `npm test`, vérifier `/api/config` et `/api/libre`, publier le Worker et contrôler la page desktop/mobile.
 

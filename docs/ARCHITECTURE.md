@@ -8,7 +8,7 @@
 
 Les éléments principaux sont :
 - `public/index.html`, `public/style.css`, `public/app.js` : interface et actualisation navigateur, fond sombre, cartes claires, mise en page mobile.
-- `shared/services.js` : définition des cartes, références, lignes et filtres de destination ; contrôle des doublons par ligne, références et critères de direction.
+- `shared/services.js` : définition des cartes, références, lignes et noms de direction ; contrôle des doublons par ligne, références et critères de direction.
 - `public/app.js` conserve un tableau d'objets d'état (un par carte), utilisés directement pour les rafraîchissements et le rendu ; aucun identifiant de service n'est nécessaire.
 - `worker/src/index.js` : routage HTTP, cache Cloudflare, accès à PRIM et réponse JSON.
 - `shared/siri.js` : normalisation des références de quai.
@@ -41,7 +41,7 @@ Le mode historique `line` reconnaît les lignes à partir de leur `LineRef` conf
 - **175** : `STIF:Line::C01196:`
 - **178** : `STIF:Line::C01199:`
 
-Le navigateur filtre ensuite les sens en comparant `destinationDisplay`, `destinationName`, `directionName` et `destination` aux termes `directions[].matches` du groupe. Le titre visible est fourni par `passages[].destinationDisplay` du prochain passage retenu (abréviations PRIM conservées), avec repli sur `destinationName`, `directionName` puis `destination` uniquement si le champ est absent. Sans passage exploitable, le titre affiche « Destination indisponible ». Les critères `directions[].matches` servent uniquement à identifier la direction ; aucun libellé de destination n'est codé en dur dans la configuration. Les annulations sont exclues ; les horaires absents ou dépassés de plus de 90 secondes sont ignorés. Un passage affiché provient toujours de PRIM, jamais d'une simulation.
+Le navigateur filtre les sens en comparant exclusivement `passages[].directionName` (`MonitoredVehicleJourney.DirectionName`) aux chaînes de `directions`. La comparaison est une égalité après normalisation de la casse, des accents, de la ponctuation et des espaces, jamais une recherche partielle dans les destinations. Le titre visible est le `directionName` du prochain passage retenu ; sans passage, le nom configuré sert de titre. Les lignes horaires affichent `destinationName` ou, s'il manque, `destinationDisplay`. Les annulations sont exclues ; les horaires absents ou dépassés de plus de 90 secondes sont ignorés. Un passage affiché provient toujours de PRIM, jamais d'une simulation.
 
 ## 2. Déploiement Cloudflare
 

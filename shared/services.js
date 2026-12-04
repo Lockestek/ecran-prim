@@ -1,3 +1,5 @@
+import { normalizeDirectionName } from "../public/libre-passages.js";
+
 // Configuration unique de l'écran : ordre des arrêts, lignes, directions et présentation.
 // Pour ajouter/supprimer une carte, modifier uniquement BOARD_CONFIG ci-dessous.
 // Valider les couples ligne/quai et les destinations via /api/libre avant publication.
@@ -20,11 +22,11 @@ export const BOARD_CONFIG = {
       services: [
         {
           line: "163", refs: ["IDFM:27227"],
-          directions: [{ id: "clichy", fallbackLabel: "Porte de Clichy", matches: ["porte de clichy"] }]
+          directions: ["Porte de Clichy"]
         },
         {
           line: "73", refs: ["IDFM:483463"],
-          directions: [{ id: "orsay", fallbackLabel: "Musée d'Orsay", matches: ["orsay"] }]
+          directions: ["Musée d'Orsay"]
         }
       ]
     },
@@ -33,11 +35,11 @@ export const BOARD_CONFIG = {
       services: [
         {
           line: "175", refs: ["IDFM:36863"],
-          directions: [{ id: "saint-cloud", fallbackLabel: "Porte de Saint-Cloud", matches: ["porte de saint cloud", "porte de st cloud"] }]
+          directions: ["Porte de Saint-Cloud"]
         },
         {
           line: "178", refs: ["IDFM:36863"],
-          directions: [{ id: "defense", fallbackLabel: "La Défense", matches: ["la defense"] }]
+          directions: ["La Défense"]
         }
       ]
     },
@@ -46,11 +48,11 @@ export const BOARD_CONFIG = {
       services: [
         {
           line: "163", refs: ["IDFM:483464"],
-          directions: [{ id: "clichy", fallbackLabel: "Porte de Clichy", matches: ["porte de clichy"] }]
+          directions: ["Porte de Clichy"]
         },
         {
           line: "163", refs: ["IDFM:26967"],
-          directions: [{ id: "nanterre", fallbackLabel: "Nanterre – Préfecture", matches: ["nanterre prefecture", "charlebourg"] }]
+          directions: ["Nanterre - Préfecture RER"]
         }
       ]
     },
@@ -59,7 +61,7 @@ export const BOARD_CONFIG = {
       services: [
         {
           line: "175", refs: ["IDFM:37781"],
-          directions: [{ id: "bruyeres", fallbackLabel: "Les Bruyères", matches: ["bruyere"] }]
+          directions: ["Les Bruyères"]
         }
       ]
     }
@@ -75,9 +77,7 @@ export function groupsFromConfig(config) {
     const key = JSON.stringify([
       service.line,
       [...new Set(service.refs)].sort(),
-      service.directions
-        .map(direction => JSON.stringify([...new Set(direction.matches)].sort()))
-        .sort()
+      [...new Set(service.directions.map(normalizeDirectionName))].sort()
     ]);
     if (seen.has(key)) throw new Error("CARTE_DUPLIQUEE: " + key);
     seen.add(key);

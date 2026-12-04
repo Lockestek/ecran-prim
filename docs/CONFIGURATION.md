@@ -7,8 +7,8 @@
 - `display` : `timeDisplay: "minutes"`, `passagesPerDirection: 2`, `showStopName: true`. Options d'heure : `"hour"` ou `"both"`.
 - `lines` : clés des lignes affichables, `lineRef` SIRI officiel et couleurs du badge `badge: { background, color }`. Les trois lignes actuelles définissent explicitement leurs couleurs. Si `badge` est absent pour une nouvelle ligne, le badge utilise par défaut un **fond noir (`#000`) et un texte blanc (`#fff`)**.
 - `stops` : liste ordonnée des sections d'arrêt ; `name` affiché. Les paramètres de découverte `id`, `town` et `aliases` ont été retirés.
-- `services` : une carte pour le couple arrêt/ligne/référence(s). `line` (présente dans `lines`), `refs` (références de quais validées), et `directions`. Aucun identifiant de service à déclarer ; les doublons sont contrôlés par la combinaison ligne, références et listes de critères `matches`, indépendamment de leur ordre. Les états des cartes sont gérés directement dans le navigateur.
-- `directions` : `id` unique dans la carte, `fallbackLabel` d'attente, `matches` pour sélectionner la direction à partir des informations SIRI. Les noms et destinations des passages continuent à provenir de PRIM.
+- `services` : une carte pour le couple arrêt/ligne/référence(s). `line` (présente dans `lines`), `refs` (références de quais validées), et `directions`. Aucun identifiant de service à déclarer ; les doublons sont contrôlés par la combinaison ligne, références et noms de direction normalisés, indépendamment de leur ordre. Les états des cartes sont gérés directement dans le navigateur.
+- `directions` : tableau de chaînes uniques, chacune correspondant au nom complet `passages[].directionName` issu de `MonitoredVehicleJourney.DirectionName`. Comparaison exacte après normalisation de la casse, des accents, des espaces et de la ponctuation. La chaîne sert aussi de titre lorsque aucun passage n’est disponible. Les destinations et horaires restent fournis par PRIM.
 
 Les tableaux `stops`, `services` et `directions` déterminent l'ordre de l'écran. Deux services de la même ligne et du même arrêt peuvent cibler des quais différents.
 
@@ -27,10 +27,7 @@ Dans `BOARD_CONFIG.stops`, ajouter un élément (à l'endroit souhaité) :
   name: "Nouvel arrêt",
   services: [{
     line: "999", refs: ["IDFM:99999"],
-    directions: [
-      { id: "centre", fallbackLabel: "Centre", matches: ["centre"] },
-      { id: "gare", fallbackLabel: "Gare", matches: ["gare"] }
-    ]
+    directions: ["Centre", "Gare"]
   }]
 }
 ```
@@ -41,7 +38,7 @@ Dans `BOARD_CONFIG.stops`, ajouter un élément (à l'endroit souhaité) :
 
 1. **Ajouter un arrêt** : insérer un objet dans `stops`, avec au moins un `service`. L'ordre de la liste est celui des sections.
 2. **Ajouter une carte à un arrêt** : insérer un `service` dans son tableau `services`, avec `line`, `refs` et `directions`.
-3. **Ajouter une direction à une carte** : insérer un élément dans `directions`. Le filtrage repose sur `matches`, pas sur un libellé de destination codé en dur.
+3. **Ajouter une direction à une carte** : insérer un élément dans `directions`. Copier le nom complet observé dans `passages[].directionName` ; ne pas utiliser une abréviation de terminus ni un fragment du nom.
 4. **Changer de ligne, de quai, de nom ou de direction** : modifier les valeurs correspondantes. Une ligne nouvelle doit être enregistrée dans `lines` avec sa vraie `lineRef`.
 5. **Supprimer** : retirer le `service` ou l'arrêt de la liste ; retirer également la ligne dans `lines` lorsqu'elle n'est plus utilisée.
 6. **Affichage** : modifier `display` pour changer le nombre de passages et l'heure affichée sans toucher aux composants.
