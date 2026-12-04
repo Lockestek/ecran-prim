@@ -10,7 +10,7 @@ export const BOARD_CONFIG = {
   lines: {
     "163": { lineRef: "STIF:Line::C01185:", badge: { background: "#dc9600", color: "#000" } },
     "175": { lineRef: "STIF:Line::C01196:", badge: { background: "#0055c8", color: "#fff" } },
-    "73": { lineRef: "STIF:Line::C01094:" },
+    "73": { lineRef: "STIF:Line::C01108:" },
     "178": { lineRef: "STIF:Line::C01199:", badge: { background: "#0055c8", color: "#fff" } }
   },
   // L'ordre des arrêts et des services ci-dessous est l'ordre affiché à l'écran.
