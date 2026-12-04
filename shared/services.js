@@ -15,6 +15,19 @@ export const BOARD_CONFIG = {
   // L'ordre des arrêts et des services ci-dessous est l'ordre affiché à l'écran.
   stops: [
     {
+      name: "Charlebourg",
+      services: [
+        {
+          line: "163", refs: ["IDFM:27227"],
+          directions: [{ id: "clichy", fallbackLabel: "Porte de Clichy", matches: ["porte de clichy"] }]
+        },
+        {
+          line: "73", refs: ["IDFM:483463"],
+          directions: [{ id: "orsay", fallbackLabel: "Musée d'Orsay", matches: ["orsay"] }]
+        }
+      ]
+    },
+    {
       name: "Europe",
       services: [
         {
