@@ -13,15 +13,15 @@ export const BOARD_CONFIG = {
   // L'ordre des arrêts et des services ci-dessous est l'ordre affiché à l'écran.
   stops: [
     {
-      name: "Charlebourg",
+      name: "Institut Notre-Dame",
       services: [
         {
-          line: "163", refs: ["IDFM:27227"],
-          directions: ["Porte de Clichy"]
+          line: "172", refs: ["IDFM:420278"],
+          directions: ["Hôpital Henri Mondor"]
         },
         {
-          line: "73", refs: ["IDFM:483463"],
-          directions: ["Musée d'Orsay"]
+          line: "192", refs: ["IDFM:420278"],
+          directions: ["Marché International de Rungis"]
         }
       ]
     },
