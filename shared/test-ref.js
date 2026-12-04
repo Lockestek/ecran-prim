@@ -1,9 +1,4 @@
-// Références SIRI connues : indépendantes des groupes de cartes de l'écran.
-export const LINE_REFS = Object.freeze({
-  "163": "STIF:Line::C01185:",
-  "175": "STIF:Line::C01196:",
-  "178": "STIF:Line::C01199:"
-});
+import { busRoutesForLine, lineRefForRoute, normalizeLineName } from "./idfm-lines.js";
 
 function siriText(input) {
   if (typeof input === "string") return input;
@@ -12,12 +7,21 @@ function siriText(input) {
   return "";
 }
 
-/** Inspection du SIRI PRIM sans prédéfinir de groupe ni de destination. */
-export function inspectStopMonitoring(payload, line) {
+export function normalizeLineRef(input) {
+  const value = String(input ?? "").trim().toUpperCase();
+  const match = value.match(/^(?:STIF:LINE::|IDFM:)?(C[0-9]+):?$/);
+  return match ? `STIF:Line::${match[1]}:` : null;
+}
+
+/** Inspection du SIRI PRIM : quai entier, nom de ligne ou LineRef explicite. */
+export function inspectStopMonitoring(payload, line = null, requestedLineRef = null) {
   const deliveries = payload?.Siri?.ServiceDelivery?.StopMonitoringDelivery;
   if (!Array.isArray(deliveries)) throw new Error("FORMAT_SIRI_INVALIDE");
 
-  const expectedLineRef = LINE_REFS[line] || null;
+  const expectedLineRefs = requestedLineRef ? [requestedLineRef]
+    : line ? busRoutesForLine(line).map(lineRefForRoute) : [];
+  const expectedLineRef = expectedLineRefs.length === 1 ? expectedLineRefs[0] : null;
+  const refs = new Set(expectedLineRefs);
   const visits = [];
   for (const delivery of deliveries) {
     const monitored = delivery?.MonitoredStopVisit ?? [];
@@ -30,9 +34,11 @@ export function inspectStopMonitoring(payload, line) {
       const directionName = siriText(journey.DirectionName) || null;
       const destinationName = siriText(journey.DestinationName) || null;
       const destinationDisplay = siriText(call.DestinationDisplay) || null;
-      const normalizedLineName = publishedLineName?.replace(/\s/g, "").toUpperCase();
-      const matchesLine = (expectedLineRef && lineRef === expectedLineRef) ||
-        normalizedLineName === line;
+      const normalizedLineName = normalizeLineName(publishedLineName);
+      const matchesLine = requestedLineRef ? lineRef === requestedLineRef
+        : !line || (refs.size
+          ? (lineRef ? refs.has(lineRef) : refs.size === 1 && normalizedLineName === normalizeLineName(line))
+          : normalizedLineName === normalizeLineName(line));
       visits.push({
         matchesLine: !!matchesLine,
         lineRef, publishedLineName, directionName, destinationName,
@@ -55,15 +61,19 @@ export function inspectStopMonitoring(payload, line) {
     { lineRef: v.lineRef, publishedLineName: v.publishedLineName }
   ])).values()];
   return {
-    line, expectedLineRef,
+    line, expectedLineRef, expectedLineRefs,
     totalVisits: visits.length,
     matchedVisits: matching.length,
     observedLines,
     destinations: [...new Set(matching.map(v => v.destination).filter(Boolean))],
-    passages: matching.slice(0, 30).map(({ matchesLine, ...entry }) => entry),
-    truncated: matching.length > 30,
-    note: matching.length === 0
-      ? "Aucun passage observé pour cette ligne ; cela ne prouve pas que le quai soit invalide."
+    passages: matching.map(({ matchesLine, ...entry }) => entry),
+    truncated: false,
+    note: expectedLineRefs.length > 1
+      ? "Plusieurs lignes IDFM portent ce numéro ; utiliser lineRef pour sélectionner une ligne unique."
+      : matching.length === 0
+      ? line && !expectedLineRef
+        ? "Ligne absente du référentiel et aucun PublishedLineName correspondant ; utiliser lineRef ou interroger le quai sans filtre."
+        : "Aucun passage observé ; cela ne prouve pas que le quai soit invalide."
       : "Vérifier la destination et le quai physique avant de valider cette référence."
   };
 }

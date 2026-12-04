@@ -1,10 +1,8 @@
-import { GROUPS } from "../../shared/services.js";
-import { normalizeRef, parsePassages } from "../../shared/siri.js";
-import { findOfficialStopCandidates } from "../../shared/idfm.js";
-import { inspectStopMonitoring } from "../../shared/test-ref.js";
+import { BOARD_CONFIG, GROUPS } from "../../shared/services.js";
+import { normalizeRef } from "../../shared/siri.js";
+import { inspectStopMonitoring, normalizeLineRef } from "../../shared/test-ref.js";
 
 const PRIM = "https://prim.iledefrance-mobilites.fr/marketplace";
-const allowed = new Set(GROUPS.map(g => g.id));
 
 // Valeurs des variables Cloudflare (chaînes) : validation stricte et repli sûr.
 function configuredInteger(value, fallback, minimum, maximum) {
@@ -59,6 +57,7 @@ export default {
       if (url.pathname === "/api/config") {
         return json({
           groups: GROUPS,
+          display: BOARD_CONFIG.display,
           refreshSeconds: configuredInteger(env.AUTO_REFRESH_INTERVAL_SECONDS, 180, 60, 3600),
           autoRefreshActiveMinutes: configuredInteger(env.AUTO_REFRESH_ACTIVE_MINUTES, 15, 1, 1440),
           libreCacheSeconds: configuredInteger(env.LIBRE_CACHE_TTL_SECONDS, 120, 0, 3600),
@@ -104,57 +103,36 @@ export default {
           }, 200, 300);
         });
       }
-      if (url.pathname === "/api/discover") {
-        const group = GROUPS.find(g => g.id === url.searchParams.get("group"));
-        if (!group) return problem("GROUPE_INCONNU", 404);
-        return await cached(request, ctx, 21600, async () => {
-          const result = await findOfficialStopCandidates(group);
-          return json({
-            group: group.id, checkedAt: new Date().toISOString(),
-            source: "IDFM Open Data arrets-lignes + arrets",
-            ...result,
-            note: "Identifiants ArR issus du référentiel IDFM pour la ligne indiquée ; SENS NON CERTIFIE : vérifier les destinations via /api/passages avant d'enregistrer."
-          }, 200, 21600);
-        });
-      }
       // Diagnostic d'un quai quelconque, sans identifiant de groupe.
       // Clé PRIM conservée côté Worker ; TTL du cache configurable pour /api/libre.
       if (url.pathname === "/api/libre") {
         if (request.method !== "GET") return problem("METHODE_NON_AUTORISEE", 405);
-        const line = (url.searchParams.get("line") || "").trim().toUpperCase();
+        const line = url.searchParams.has("line") ? url.searchParams.get("line").trim().toUpperCase() : null;
+        const lineRef = normalizeLineRef(url.searchParams.get("lineRef"));
         const ref = normalizeRef(url.searchParams.get("ref"));
-        if (!/^[A-Z0-9]{1,8}$/.test(line)) return problem("LIGNE_INVALIDE", 400);
+        if (line !== null && !/^[A-Z0-9]{1,8}$/.test(line)) return problem("LIGNE_INVALIDE", 400);
+        if (url.searchParams.has("lineRef") && !lineRef) return problem("REFERENCE_LIGNE_INVALIDE", 400);
+        if (line !== null && lineRef) return problem("FILTRES_LIGNE_INCOMPATIBLES", 400);
         if (!ref) return problem("REFERENCE_ARRET_INVALIDE", 400);
+        // Cache interne du SIRI brut : un quai normalisé, quel que soit le filtre.
         const canonical = new URL("/api/libre", url.origin);
-        canonical.searchParams.set("line", line);
+        canonical.searchParams.set("_cache_version", "3");
         canonical.searchParams.set("ref", ref);
         const ttl = configuredInteger(env.LIBRE_CACHE_TTL_SECONDS, 120, 0, 3600);
-        // Le TTL entre dans la clé interne du Cache API : pas d'ancienne entrée
-        // réutilisée lors d'un changement de valeur (sans effet sur l'appel PRIM).
         canonical.searchParams.set("_cache_ttl", String(ttl));
-        return await cached(new Request(canonical.toString()), ctx, ttl, async () => {
+        const stored = await cached(new Request(canonical.toString()), ctx, ttl, async () => {
           const api = new URL(PRIM + "/stop-monitoring");
           api.searchParams.set("MonitoringRef", ref);
           const payload = await primFetch(api.toString(), env);
-          return json({
-            ref, fetchedAt: new Date().toISOString(),
-            ...inspectStopMonitoring(payload, line)
-          }, 200, ttl);
+          // Ne pas mettre en cache une réponse SIRI mal formée.
+          inspectStopMonitoring(payload);
+          return json({ fetchedAt: new Date().toISOString(), payload }, 200, ttl);
         });
-      }
-      if (url.pathname === "/api/passages") {
-        const groupId = url.searchParams.get("group");
-        if (!allowed.has(groupId)) return problem("GROUPE_INCONNU", 404);
-        const ref = normalizeRef(url.searchParams.get("ref"));
-        if (!ref) return problem("REFERENCE_ARRET_INVALIDE", 400);
-        const group = GROUPS.find(g => g.id === groupId);
-        return await cached(request, ctx, 120, async () => {
-          const api = new URL(PRIM + "/stop-monitoring");
-          api.searchParams.set("MonitoringRef", ref);
-          const payload = await primFetch(api.toString(), env);
-          return json({ group: group.id, ref, fetchedAt: new Date().toISOString(),
-            passages: parsePassages(payload, group) }, 200, 120);
-        });
+        const { fetchedAt, payload } = await stored.json();
+        // Une lecture du cache ne prolonge ni la fraîcheur ni le TTL HTTP.
+        const remaining = Math.max(0, Math.min(ttl,
+          Math.floor((Date.parse(fetchedAt) + ttl * 1000 - Date.now()) / 1000)));
+        return json({ ref, fetchedAt, ...inspectStopMonitoring(payload, line, lineRef) }, 200, remaining);
       }
       return problem("ROUTE_INCONNUE", 404);
     } catch (err) {

@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node --test"
+    "test": "node --test test/app.test.js",
+    "test:api": "node --test test/api.test.js",
+    "update:lines": "node scripts/update-idfm-lines.js"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

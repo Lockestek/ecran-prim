@@ -1,18 +1,20 @@
 # Mapping des arrêts et recherche des références PRIM
 
-> **Référence :** configuration du dépôt `main`. Ne jamais confondre un identifiant **utilisé dans l'application**, une **destination confirmée dans SIRI** et un **quai confirmé physiquement**.
+> **Référence :** configuration de `STOPS` dans `shared/stops.js` dans cette révision du dépôt. Ne jamais confondre un identifiant **utilisé dans l'application**, une **destination confirmée dans SIRI** et un **quai confirmé physiquement**.
 
 ## 1. Références configurées et niveau de validation
 
-| Groupe | Ligne / `LineRef` | Arrêt et sens recherché | Référence configurée | Statut |
-| --- | --- | --- | --- | --- |
-| `175-soljenitsyne` | 175 / `STIF:Line::C01196:` | Soljenitsyne → Les Bruyères | `IDFM:71427` | Configurée ; quai physique et sens à confirmer |
-| `175-courbevoie-europe` | 175 / `STIF:Line::C01196:` | Europe → Porte de Saint-Cloud | `IDFM:36863` | Configurée ; destination SIRI et quai à confirmer |
-| `178-europe` | 178 / `STIF:Line::C01199:` | Europe → La Défense | `IDFM:72120` | Configurée ; nature quai/zone et sens à confirmer |
-| `163-plaisance-clichy` | 163 / `STIF:Line::C01185:` | Plaisance → Porte de Clichy | `IDFM:483464` | **Ligne + destination confirmées dans SIRI** ; emplacement physique à vérifier |
-| `163-plaisance-nanterre` | 163 / `STIF:Line::C01185:` | Plaisance → Nanterre – Préfecture RER | `IDFM:26967` | **Ligne + destination confirmées dans SIRI** ; emplacement physique à vérifier |
+| Ligne / `LineRef` | Arrêt et sens recherché | Référence configurée | Statut |
+| --- | --- | --- | --- |
+| 172 / `STIF:Line::C01193:` | Institut Notre-Dame → Hôpital Henri Mondor | `IDFM:420278` | Configurée ; ligne, sens SIRI et quai à confirmer |
+| 192 / `STIF:Line::C01213:` | Institut Notre-Dame → Marché International de Rungis | `IDFM:420278` | Configurée ; ligne, sens SIRI et quai à confirmer |
+| 175 / `STIF:Line::C01196:` | Soljenitsyne → Les Bruyères | `IDFM:37781` | Configurée ; quai physique et sens à confirmer |
+| 175 / `STIF:Line::C01196:` | Europe → Porte de Saint-Cloud | `IDFM:36863` | Configurée ; destination SIRI et quai à confirmer |
+| 178 / `STIF:Line::C01199:` | Europe → La Défense | `IDFM:36863` | Configurée ; nature quai/zone et sens à confirmer |
+| 163 / `STIF:Line::C01185:` | Plaisance → Porte de Clichy | `IDFM:483464` | **Ligne + destination confirmées dans SIRI** ; emplacement physique à vérifier |
+| 163 / `STIF:Line::C01185:` | Plaisance → Nanterre – Préfecture RER | `IDFM:26967` | **Ligne + destination confirmées dans SIRI** ; emplacement physique à vérifier |
 
-**Nom d'arrêt :** `IDFM:36863` concerne l'arrêt **Europe** pour la ligne **175**. `175-courbevoie-europe` est seulement l'identifiant technique conservé dans le code ; le libellé d'affichage de `shared/services.js` reste à harmoniser séparément.
+**Nom d'arrêt :** `IDFM:36863` concerne l'arrêt **Europe** pour les lignes **175 et 178** dans la configuration. Le libellé d'affichage dans `shared/stops.js` est « Europe ».
 
 ### Correspondances opérationnelles validées : 163 Plaisance
 
@@ -28,7 +30,7 @@ Données utiles pour distinguer les deux quais physiques de Plaisance (coordonn�
 | `483464` | Plaisance, La Garenne-Colombes | `46448` | `48.90578579907791` | `2.2524765159223645` |
 | `26967` | Plaisance, La Garenne-Colombes | `46448` | `48.90575816493271` | `2.253813861559653` |
 
-La section d'interface « Europe » rapproche visuellement les cartes 175 et 178 ; **elle ne démontre pas qu'elles utilisent un quai identique**.
+Les cartes 175 et 178 de la section « Europe » utilisent désormais la même référence PRIM `IDFM:36863`. Cette configuration ne constitue pas à elle seule une confirmation du quai physique ni des deux sens de circulation ; vérifier chaque couple ligne/référence séparément dans SIRI.
 
 ## 2. Reconnaître les bons identifiants
 
@@ -89,32 +91,33 @@ Ouvrir le jeu de données [**Référentiel des arrêts : Arrêts**](https://data
 
 La sortie donne des **candidats de quais** et leurs coordonnées. **Elle ne suffit pas à attribuer les sens de circulation**. Un `arrid` peut être lié à une ligne sans que le terminus voulu soit desservi sur le quai examiné. Si plus de 100 résultats sont attendus, adapter la limite et la pagination de l'API.
 
-### Découverte par ligne déjà intégrée au Worker
-
-```text
-https://prim.14ffffff.com/api/discover?group=175-courbevoie-europe
-https://prim.14ffffff.com/api/discover?group=163-plaisance-clichy
-```
-
-Le Worker croise les datasets officiels [`arrets-lignes`](https://data.iledefrance-mobilites.fr/explore/dataset/arrets-lignes/) et [`arrets`](https://data.iledefrance-mobilites.fr/explore/dataset/arrets/) pour proposer des candidats appartenant à une ligne et situés dans une commune donnée. La réponse comprend `candidates`, `verifiedInPhysicalRegistry`, `directionStatus` et `diagnostics`. Lire `diagnostics.lineStopsReturned`, `diagnostics.inRequestedTown` et `diagnostics.matchedStopPoints` si `candidates` est vide ; **un résultat vide ne prouve pas l'invalidité d'un arrêt**. Le sens reste à contrôler avec les passages PRIM.
-
 ## 4. Validation PRIM : méthode `/api/libre`
 
 Forme générale :
 ```text
-https://prim.14ffffff.com/api/libre?line=<numéro>&ref=STIF:StopPoint:Q:<arrid>:
+https://prim.14ffffff.com/api/libre?ref=STIF:StopPoint:Q:<arrid>:
+https://prim.14ffffff.com/api/libre?lineRef=<identifiant C...>&ref=IDFM:<arrid>
+https://prim.14ffffff.com/api/libre?line=<numéro>&ref=IDFM:<arrid>
 ```
 
-Requêtes correspondant aux **cinq configurations actuellement utilisées** :
+Le premier mode restitue tous les passages du quai ; le deuxième filtre par `LineRef` sans déclaration préalable (forme courte ou SIRI complète). Le troisième filtre par numéro du référentiel IDFM, ou nom publié par PRIM en repli. En cas de numéro ambigu, contrôler `expectedLineRefs` et filtrer directement par `lineRef`. `line` et `lineRef` ne peuvent pas être combinés.
+
+Requêtes correspondant aux **sept configurations actuellement utilisées** :
 ```text
+172 · Institut Notre-Dame → Hôpital Henri Mondor
+https://prim.14ffffff.com/api/libre?line=172&ref=IDFM:420278
+
+192 · Institut Notre-Dame → Marché International de Rungis
+https://prim.14ffffff.com/api/libre?line=192&ref=IDFM:420278
+
 175 · Soljenitsyne → Les Bruyères
-https://prim.14ffffff.com/api/libre?line=175&ref=IDFM:71427
+https://prim.14ffffff.com/api/libre?line=175&ref=IDFM:37781
 
 175 · Europe → Porte de Saint-Cloud
 https://prim.14ffffff.com/api/libre?line=175&ref=IDFM:36863
 
 178 · Europe → La Défense
-https://prim.14ffffff.com/api/libre?line=178&ref=IDFM:72120
+https://prim.14ffffff.com/api/libre?line=178&ref=IDFM:36863
 
 163 · Plaisance → Porte de Clichy
 https://prim.14ffffff.com/api/libre?line=163&ref=IDFM:483464
@@ -126,12 +129,12 @@ https://prim.14ffffff.com/api/libre?line=163&ref=IDFM:26967
 Pour **chaque candidat de quai** :
 
 1. Vérifier `expectedLineRef`, `observedLines` et `matchedVisits` : le quai doit présenter la ligne voulue.
-2. Inspecter `passages[].directionName`, `destinationName` et `destinationDisplay` pour identifier le sens attendu (les abréviations sont fréquentes).
+2. Relever le nom complet `passages[].directionName` pour configurer le sens ; `destinationName` et `destinationDisplay` permettent de vérifier les terminus, mais ne servent pas au mapping.
 3. Relever `monitoringRef`, `expectedQuayRef`, `expectedDepartureTime` et `departureStatus` si disponibles. Les courses annulées ne constituent pas un passage exploitable.
 4. Refaire les observations lorsque la ligne circule et tenir compte de `fetchedAt` (cache de 120 secondes). Un `matchedVisits: 0` ne suffit pas à invalider le quai.
 5. Si possible, vérifier les coordonnées, le côté de rue, le panneau de ligne et le sens de circulation sur place.
 
-`/api/libre` ne demande **pas** de `group`. En revanche, `/api/passages?group=...&ref=...` impose un groupe connu : `GROUPE_INCONNU` décrit l'absence de ce groupe dans `shared/services.js`, **pas** une erreur d'identifiant de quai.
+`/api/libre` ne demande **pas** de `group`. Les anciens endpoints `/api/passages` et `/api/discover` sont supprimés.
 
 ## 5. Ajouter un arrêt à l'application
 
@@ -139,8 +142,8 @@ Pour **chaque candidat de quai** :
 2. Relever les `arrid` et coordonnées depuis `arrets` ; croiser `arrets-lignes` pour confirmer la desserte par la ligne.
 3. Tester chaque `STIF:StopPoint:Q:<arrid>:` via `/api/libre` et contrôler `LineRef`, destination et sens.
 4. Consigner dans ce tableau la référence retenue, la preuve SIRI et le niveau de confiance : **candidat / confirmé par SIRI / confirmé physiquement**.
-5. Ajouter le groupe dans `shared/services.js` avec `id` unique, `line`, `lineRef`, `stop`, `refs` et `directions[].matches`.
-6. Pour une nouvelle ligne, compléter `LINE_REFS` dans `shared/test-ref.js` et, pour `/api/discover`, la configuration de recherche dans `shared/idfm.js`.
+5. Ajouter l'arrêt et son service dans `STOPS` de `shared/stops.js` : `name`, `line`, `refs`, `directions` (tableau de noms complets observés dans `passages[].directionName`, par exemple `["Porte de Clichy"]`).
+6. La résolution de la ligne et du badge est automatique via `shared/idfm-bus-routes.js`. Si plusieurs lignes partagent le même numéro, préciser `route_id` dans le service ; si la ligne manque, actualiser le référentiel (`npm run update:lines`).
 7. Exécuter `npm test`, vérifier `/api/config` et `/api/libre`, publier le Worker et contrôler la page desktop/mobile.
 
 Ne jamais renseigner une destination ou un quai inventé pour compléter un groupe : conserver la référence en **candidat** tant que le test PRIM n'a pas établi le lien ligne/sens.
@@ -150,4 +153,4 @@ Ne jamais renseigner une destination ou un quai inventé pour compléter un grou
 - [IDFM Open Data — Référentiel Arrêts](https://data.iledefrance-mobilites.fr/explore/dataset/arrets/)
 - [IDFM Open Data — Arrêts par ligne](https://data.iledefrance-mobilites.fr/explore/dataset/arrets-lignes/)
 - [PRIM — Identification des objets](https://prim.iledefrance-mobilites.fr/fr/aide-et-contact/documentation/prise-en-main-des-api/prise-en-main-des-api-prochains-passages/identification-des-objets)
-- [Configuration des cartes](../shared/services.js) · [Normalisation](../shared/siri.js) · [Inspection SIRI](../shared/test-ref.js) · [Découverte IDFM](../shared/idfm.js) · [Architecture](ARCHITECTURE.md)
+- [Configuration des arrêts](../shared/stops.js) · [Normalisation](../shared/siri.js) · [Inspection SIRI](../shared/test-ref.js) · [Architecture](ARCHITECTURE.md)
