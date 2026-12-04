@@ -1,10 +1,12 @@
 # Écran PRIM — Mes bus
 
-Écran de prochains passages des bus 163, 175 et 178, servi par un Cloudflare Worker.
+Écran configurable de prochains passages des bus, servi par un Cloudflare Worker.
 
 ## Configuration des arrêts, lignes et cartes
 
-Pour **ajouter, supprimer ou modifier une ligne, un arrêt, un quai, une direction ou l'ordre d'affichage**, éditer uniquement `BOARD_CONFIG` dans [`shared/services.js`](shared/services.js) via GitHub. Le Worker résout automatiquement le `route_id`, le `LineRef` et les couleurs à partir du référentiel local [`shared/idfm-bus-routes.js`](shared/idfm-bus-routes.js), puis transmet la configuration à la page par `/api/config`. Pour un numéro partagé par plusieurs lignes, préciser `route_id` dans le service. Voir [guide de configuration](docs/CONFIGURATION.md).
+Pour **ajouter, supprimer ou modifier une ligne, un arrêt, un quai, une direction ou l'ordre d'affichage**, éditer uniquement `STOPS` dans [`shared/stops.js`](shared/stops.js) via GitHub. Le Worker résout automatiquement le `route_id`, le `LineRef` et les couleurs à partir du référentiel local [`shared/idfm-bus-routes.js`](shared/idfm-bus-routes.js), puis transmet la configuration à la page par `/api/config`. Pour un numéro partagé par plusieurs lignes, préciser `route_id` dans le service. Voir [guide de configuration](docs/CONFIGURATION.md).
+
+Les paramètres de présentation restent dans [`shared/services.js`](shared/services.js), objet `BOARD_CONFIG.display`.
 
 La présentation par défaut reste : **2 passages, minutes restantes uniquement, nom de l'arrêt affiché**.
 
@@ -14,15 +16,15 @@ Source : [Île-de-France Mobilités — Référentiel des lignes](https://data.i
 
 ## Cartes configurées
 
-- 163 · Charlebourg → Porte de Clichy : `IDFM:27227`
-- 73 · Charlebourg → Musée d'Orsay : `IDFM:483463`
-- 175 · Soljenitsyne → Les Bruyères : `IDFM:37781`
+- 172 · Institut Notre-Dame → Hôpital Henri Mondor : `IDFM:420278`
+- 192 · Institut Notre-Dame → Marché International de Rungis : `IDFM:420278`
 - 175 · Europe → Porte de Saint-Cloud : `IDFM:36863`
 - 178 · Europe → La Défense : `IDFM:36863`
 - 163 · Plaisance → Porte de Clichy : `IDFM:483464`
 - 163 · Plaisance → Nanterre – Préfecture RER : `IDFM:26967`
+- 175 · Soljenitsyne → Les Bruyères : `IDFM:37781`
 
-Le navigateur interroge le quai entier via `/api/libre?ref=...` une seule fois par référence normalisée et par cycle, puis filtre localement la ligne et la direction. Les cartes 175 et 178 à Europe partagent ainsi une seule requête (`IDFM:36863`).
+Le navigateur interroge le quai entier via `/api/libre?ref=...` une seule fois par référence normalisée et par cycle, puis filtre localement la ligne et la direction. Les cartes 175 et 178 à Europe et les cartes 172 et 192 à Institut Notre-Dame partagent chacune une seule requête par quai (`IDFM:36863` et `IDFM:420278`), soit cinq requêtes par cycle.
 
 Pour chaque service, `directions` est un tableau de noms correspondant à `passages[].directionName` (`MonitoredVehicleJourney.DirectionName` dans PRIM), par exemple `directions: ["Porte de Clichy"]`. Le navigateur compare les noms complets après normalisation de la casse, des accents et de la ponctuation. Les terminus affichés proviennent toujours de PRIM et ne participent pas au filtrage du sens.
 

@@ -1,20 +1,20 @@
 # Configurer l'écran depuis GitHub
 
-**Fichier unique à modifier : [`shared/services.js`](../shared/services.js)**, objet `BOARD_CONFIG`. Aucun développement de composant ni modification CSS/Worker n'est requis pour ajouter, modifier ou supprimer une carte de bus.
+**Fichier unique à modifier pour les arrêts : [`shared/stops.js`](../shared/stops.js)**, tableau `STOPS`. Les paramètres de présentation restent dans [`shared/services.js`](../shared/services.js), objet `BOARD_CONFIG.display`. Aucun développement de composant ni modification CSS/Worker n'est requis pour ajouter, modifier ou supprimer une carte de bus.
 
 ## Organisation
 
-- `display` : `timeDisplay: "minutes"`, `passagesPerDirection: 2`, `showStopName: true`. Options d'heure : `"hour"` ou `"both"`.
+- `BOARD_CONFIG.display` : `timeDisplay: "minutes"`, `passagesPerDirection: 2`, `showStopName: true`. Options d'heure : `"hour"` ou `"both"`.
 - Le référentiel [`shared/idfm-bus-routes.js`](../shared/idfm-bus-routes.js) fournit automatiquement le `route_id`, le `LineRef` et les couleurs du badge. Fond noir et texte blanc restent le repli si les couleurs manquent. Il ne faut plus déclarer de bloc `lines`.
-- `stops` : liste ordonnée des sections d'arrêt ; `name` affiché. Les paramètres de découverte `id`, `town` et `aliases` ont été retirés.
+- `STOPS` : liste ordonnée des sections d'arrêt ; `name` affiché. Les paramètres de découverte `id`, `town` et `aliases` ont été retirés.
 - `services` : une carte pour le couple arrêt/ligne/référence(s). `line` (numéro ou nom court du référentiel IDFM), `route_id` facultatif si plusieurs lignes ont le même nom, `refs` (références de quais validées), et `directions`. Aucun identifiant de service à déclarer ; les doublons sont contrôlés par la combinaison route IDFM, références et noms de direction normalisés, indépendamment de leur ordre. Les états des cartes sont gérés directement dans le navigateur.
 - `directions` : tableau de chaînes uniques, chacune correspondant au nom complet `passages[].directionName` issu de `MonitoredVehicleJourney.DirectionName`. Comparaison exacte après normalisation de la casse, des accents, des espaces et de la ponctuation. La chaîne sert aussi de titre lorsque aucun passage n’est disponible. Les destinations et horaires restent fournis par PRIM.
 
-Les tableaux `stops`, `services` et `directions` déterminent l'ordre de l'écran. Deux services de la même ligne et du même arrêt peuvent cibler des quais différents.
+Les tableaux `STOPS`, `services` et `directions` déterminent l'ordre de l'écran. Deux services de la même ligne et du même arrêt peuvent cibler des quais différents.
 
 ## Exemple : ajouter une nouvelle ligne et un nouvel arrêt
 
-Dans `BOARD_CONFIG.stops`, ajouter directement un élément (à l'endroit souhaité) :
+Dans `STOPS`, ajouter directement un élément (à l'endroit souhaité) :
 
 ```js
 {
@@ -30,12 +30,12 @@ Dans `BOARD_CONFIG.stops`, ajouter directement un élément (à l'endroit souhai
 
 ## Ajouter / retirer / modifier
 
-1. **Ajouter un arrêt** : insérer un objet dans `stops`, avec au moins un `service`. L'ordre de la liste est celui des sections.
+1. **Ajouter un arrêt** : insérer un objet dans `STOPS`, avec au moins un `service`. L'ordre de la liste est celui des sections.
 2. **Ajouter une carte à un arrêt** : insérer un `service` dans son tableau `services`, avec `line`, `refs` et `directions`.
 3. **Ajouter une direction à une carte** : insérer un élément dans `directions`. Copier le nom complet observé dans `passages[].directionName` ; ne pas utiliser une abréviation de terminus ni un fragment du nom.
 4. **Changer de ligne, de quai, de nom ou de direction** : modifier les valeurs correspondantes. Une ligne nouvelle est résolue automatiquement ; si elle est absente, actualiser le référentiel avec `npm run update:lines`.
 5. **Supprimer** : retirer le `service` ou l'arrêt de la liste.
-6. **Affichage** : modifier `display` pour changer le nombre de passages et l'heure affichée sans toucher aux composants.
+6. **Affichage** : modifier `BOARD_CONFIG.display` dans `shared/services.js` pour changer le nombre de passages et l'heure affichée sans toucher aux composants.
 
 ## Validation avant fusion
 

@@ -1,14 +1,15 @@
 # Architecture technique — Écran PRIM
 
-> **Référence :** configuration de `BOARD_CONFIG` dans cette révision du dépôt. La révision effectivement servie par le domaine Cloudflare doit être contrôlée séparément.
+> **Référence :** configuration de `STOPS` et de `BOARD_CONFIG.display` dans cette révision du dépôt. La révision effectivement servie par le domaine Cloudflare doit être contrôlée séparément.
 
 ## 1. Fonctionnement
 
-Écran public de prochains passages des lignes **73, 163, 175 et 178**, basé exclusivement sur les réponses PRIM/SIRI. Sept cartes directionnelles sont réparties en quatre sections repliables, ouvertes par défaut : **Charlebourg**, **Europe**, **Plaisance** et **Soljenitsyne**. Les lignes 175 et 178 à Europe utilisent la même référence PRIM (`IDFM:36863`) ; la correspondance avec le quai physique reste à confirmer.
+Écran public de prochains passages des lignes **163, 172, 175, 178 et 192**, basé exclusivement sur les réponses PRIM/SIRI. Sept cartes directionnelles sont réparties en quatre sections repliables, ouvertes par défaut : **Institut Notre-Dame**, **Europe**, **Plaisance** et **Soljenitsyne**. Les lignes 175 et 178 à Europe utilisent la même référence PRIM (`IDFM:36863`) ; la correspondance avec le quai physique reste à confirmer.
 
 Les éléments principaux sont :
 - `public/index.html`, `public/style.css`, `public/app.js` : interface et actualisation navigateur, fond sombre, cartes claires, mise en page mobile.
-- `shared/services.js` : définition des cartes, références et noms de direction ; contrôle des doublons par route IDFM, références et directions.
+- `shared/stops.js` : liste ordonnée des arrêts, lignes, références et noms de direction (`STOPS`).
+- `shared/services.js` : paramètres de présentation, assemblage de `BOARD_CONFIG` et contrôle des doublons par route IDFM, références et directions.
 - `shared/idfm-bus-routes.js` : instantané officiel des lignes de bus IDFM (route_id, nom court, couleurs, statut), embarqué dans le Worker ; `shared/idfm-lines.js` résout le numéro en `LineRef` et badge. Source et actualisation documentées dans le README.
 - `public/app.js` conserve un tableau d'objets d'état (un par carte), utilisés directement pour les rafraîchissements et le rendu ; aucun identifiant de service n'est nécessaire.
 - `worker/src/index.js` : routage HTTP, cache Cloudflare, accès à PRIM et réponse JSON.
@@ -39,8 +40,10 @@ L'API amont est `https://prim.iledefrance-mobilites.fr/marketplace/stop-monitori
 
 Le mode `line` reconnaît les lignes à partir du référentiel IDFM, indépendamment des cartes affichées. Le mode `lineRef` filtre directement sur la référence SIRI (ou `route_id` IDFM), et le mode sans filtre restitue tous les passages du quai. Les lignes utilisées par l'écran sont :
 - **163** : `STIF:Line::C01185:`
+- **172** : `STIF:Line::C01193:`
 - **175** : `STIF:Line::C01196:`
 - **178** : `STIF:Line::C01199:`
+- **192** : `STIF:Line::C01213:`
 
 Le navigateur filtre les sens en comparant exclusivement `passages[].directionName` (`MonitoredVehicleJourney.DirectionName`) aux chaînes de `directions`. La comparaison est une égalité après normalisation de la casse, des accents, de la ponctuation et des espaces, jamais une recherche partielle dans les destinations. Le titre visible est le `directionName` du prochain passage retenu ; sans passage, le nom configuré sert de titre. Les lignes horaires affichent `destinationName` ou, s'il manque, `destinationDisplay`. Les annulations sont exclues ; les horaires absents ou dépassés de plus de 90 secondes sont ignorés. Un passage affiché provient toujours de PRIM, jamais d'une simulation.
 
@@ -89,17 +92,17 @@ La normalisation accepte une référence `STIF:StopPoint:Q:<id>:`, `STIF:StopAre
 
 | Ligne | Arrêt / direction | `ref` |
 | --- | --- | --- |
-| 163 | Charlebourg → Porte de Clichy | `IDFM:27227` |
-| 73 | Charlebourg → Musée d'Orsay | `IDFM:483463` |
-| 175 | Soljenitsyne → Les Bruyères | `IDFM:37781` |
+| 172 | Institut Notre-Dame → Hôpital Henri Mondor | `IDFM:420278` |
+| 192 | Institut Notre-Dame → Marché International de Rungis | `IDFM:420278` |
 | 175 | Europe → Porte de Saint-Cloud | `IDFM:36863` |
 | 178 | Europe → La Défense | `IDFM:36863` |
 | 163 | Plaisance → Porte de Clichy | `IDFM:483464` |
 | 163 | Plaisance → Nanterre – Préfecture RER | `IDFM:26967` |
+| 175 | Soljenitsyne → Les Bruyères | `IDFM:37781` |
 
-**Nommage :** pour `IDFM:36863` (lignes 175 et 178), le nom d'arrêt à retenir est **Europe**, et non « Courbevoie – Europe ». Le nom d'arrêt affiché provient du champ `name: "Europe"` de `BOARD_CONFIG.stops`.
+**Nommage :** pour `IDFM:36863` (lignes 175 et 178), le nom d'arrêt à retenir est **Europe**, et non « Courbevoie – Europe ». Le nom d'arrêt affiché provient du champ `name: "Europe"` de `STOPS` dans `shared/stops.js`.
 
-Les sept services utilisent six références distinctes. Le navigateur effectue six requêtes par cycle complet, dont une seule pour Europe, même à cache froid. Le Worker mutualise aussi les requêtes successives par quai entre les trois modes de l'API. Le Cache API est local au centre de données : des requêtes simultanées de clients indépendants à cache froid peuvent encore provoquer plusieurs appels PRIM.
+Les sept services utilisent cinq références distinctes. Le navigateur effectue cinq requêtes par cycle complet, dont une seule pour Europe et une seule pour Institut Notre-Dame, même à cache froid. Le Worker mutualise aussi les requêtes successives par quai entre les trois modes de l'API. Le Cache API est local au centre de données : des requêtes simultanées de clients indépendants à cache froid peuvent encore provoquer plusieurs appels PRIM.
 
 Les deux correspondances de la **163 Plaisance** sont confirmées au niveau **ligne + destination SIRI**. Pour les trois autres groupes, l'attribution quai/sens et la nature physique de la référence restent à vérifier. Les détails et la méthode de validation se trouvent dans [STOP_MAPPING.md](STOP_MAPPING.md).
 
@@ -143,4 +146,4 @@ Après publication, contrôler `/api/config`, `/api/diagnostics`, chaque couple 
 
 ## 7. Fichiers de référence
 
-- [Worker](../worker/src/index.js) · [Services](../shared/services.js) · [SIRI](../shared/siri.js) · [Inspection libre](../shared/test-ref.js) · [Client](../public/app.js) · [Wrangler](../wrangler.toml).
+- [Worker](../worker/src/index.js) · [Arrêts](../shared/stops.js) · [Services](../shared/services.js) · [SIRI](../shared/siri.js) · [Inspection libre](../shared/test-ref.js) · [Client](../public/app.js) · [Wrangler](../wrangler.toml).
