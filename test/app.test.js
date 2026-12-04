@@ -1,6 +1,7 @@
 import { IDFM_BUS_ROUTES } from "../shared/idfm-bus-routes.js";
 import { busRoutesForLine, resolveBusRoute, lineRefForRoute, badgeForRoute } from "../shared/idfm-lines.js";
 import test from "node:test";
+import { previewUrl, validPreviewUrl } from "../scripts/preview-url.js";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { STOPS } from "../shared/stops.js";
@@ -449,4 +450,26 @@ test("T09 — Contrat HTTP, diagnostic et erreurs", async t => {
   const cached = await diagnostic({ PRIM_API_KEY: "secret-test" });
   assert.deepEqual(await cached.json(), data);
   assert.equal(upstream.mock.callCount(), 1);
+});
+
+test("T12 — Alias Preview portable et protection des secrets Access", () => {
+  const subdomain = "compte-exemple";
+  const worker = "mes-bus";
+  const url = previewUrl("feat/Nouvel-Arret", subdomain, worker);
+  assert.equal(url, "https://feat-nouvel-arret-mes-bus.compte-exemple.workers.dev");
+  assert.ok(validPreviewUrl(url, subdomain, worker));
+  assert.ok(validPreviewUrl(url + "/", subdomain, worker));
+  assert.equal(previewUrl("feature", subdomain), "https://feature-ecran-prim.compte-exemple.workers.dev");
+  for (const invalid of [
+    "https://mes-bus.compte-exemple.workers.dev",
+    "https://feat-nouvel-arret-mes-bus.autre-compte.workers.dev",
+    "https://feat-nouvel-arret-mes-bus.compte-exemple.workers.dev.example.com",
+    "http://feat-nouvel-arret-mes-bus.compte-exemple.workers.dev",
+    "https://user:pass@feat-nouvel-arret-mes-bus.compte-exemple.workers.dev",
+    url + "/api/config", url + "?x=1", url + "#x"
+  ]) assert.equal(validPreviewUrl(invalid, subdomain, worker), false);
+  assert.throws(() => previewUrl("feature", ""));
+  assert.throws(() => previewUrl("feature", "compte.example"));
+  assert.throws(() => previewUrl("---", subdomain));
+  assert.throws(() => previewUrl("a".repeat(64), subdomain));
 });

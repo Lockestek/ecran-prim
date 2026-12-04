@@ -39,7 +39,7 @@ Examiner le diff avant de commiter le fichier généré. L'opération est manuel
 
 ## Tests hors ligne
 
-`npm test` exécute `test/app.test.js` avec Node.js, sans réseau ni secret. Les neuf scénarios couvrent la configuration, le référentiel, SIRI, le filtrage, la mutualisation, le cache, les variables runtime, la session et le contrat HTTP.
+`npm test` exécute `test/app.test.js` avec Node.js, sans réseau ni secret. Les dix scénarios couvrent la configuration, le référentiel, SIRI, le filtrage, la mutualisation, le cache, les variables runtime, la session, le contrat HTTP et la génération/validation sécurisée des alias Preview.
 
 GitHub Actions les lance sur les pull requests, les pushes sur main et les déclenchements manuels.
 
