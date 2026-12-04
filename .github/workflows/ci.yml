@@ -24,17 +24,21 @@ jobs:
       - name: Tests hors ligne
         run: npm test
       - name: Attendre le build et définir le Preview de branche
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && vars.ENABLE_API_TESTS == 'true'
         id: preview
         run: node scripts/resolve-preview.js
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BRANCH_NAME: ${{ github.head_ref }}
           COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+          CF_PREVIEW_SUBDOMAIN: ${{ vars.CF_PREVIEW_SUBDOMAIN }}
+          CF_WORKER_NAME: ${{ vars.CF_WORKER_NAME || 'ecran-prim' }}
       - name: Validation API réelle (Cloudflare Access)
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && vars.ENABLE_API_TESTS == 'true'
         run: npm run test:api
         env:
           WORKER_BASE_URL: ${{ steps.preview.outputs.url }}
+          CF_PREVIEW_SUBDOMAIN: ${{ vars.CF_PREVIEW_SUBDOMAIN }}
+          CF_WORKER_NAME: ${{ vars.CF_WORKER_NAME || 'ecran-prim' }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}

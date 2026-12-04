@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BOARD_CONFIG, GROUPS } from "../shared/services.js";
 import { normalizeRef } from "../shared/siri.js";
+import { validPreviewUrl } from "../scripts/preview-url.js";
 
 const baseUrl = process.env.WORKER_BASE_URL;
-assert.ok(baseUrl && /^https:\/\/[a-z][a-z0-9-]{0,51}-ecran-prim\.helloscript\.workers\.dev\/?$/.test(baseUrl),
-  "WORKER_BASE_URL doit être une URL Preview de branche autorisée");
+assert.ok(baseUrl && validPreviewUrl(baseUrl, process.env.CF_PREVIEW_SUBDOMAIN, process.env.CF_WORKER_NAME || "ecran-prim"),
+  "WORKER_BASE_URL doit être une URL Preview de branche autorisée pour ce Worker");
 console.log("Worker testé : " + new URL(baseUrl).origin);
 const clientId = process.env.CF_ACCESS_CLIENT_ID;
 const clientSecret = process.env.CF_ACCESS_CLIENT_SECRET;

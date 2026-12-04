@@ -22,7 +22,8 @@ for (const record of input) {
 if (routes.length < 1000) throw new Error("EXPORT_IDFM_INCOMPLET: " + routes.length);
 routes.sort((a, b) => a.route_id.localeCompare(b.route_id));
 const date = new Date().toISOString().slice(0, 10);
-const content = "// Source : Île-de-France Mobilités, référentiel-des-lignes (bus), ODbL.\n" +
+const content = "// Source : Île-de-France Mobilités, référentiel-des-lignes (bus), ODbL 1.0.\n" +
+  "// https://opendatacommons.org/licenses/odbl/1-0/ — voir NOTICE-DATA.md (hors MIT).\n" +
   "// Extraction du " + date + " ; ID_Line converti en route_id GTFS IDFM:C…\n" +
   "// Inclut les lignes actives et prochainement actives. Ne pas modifier à la main.\n" +
   "export const IDFM_BUS_ROUTES = [\n" + routes.map(r => "  " + JSON.stringify(r)).join(",\n") + "\n];\n";

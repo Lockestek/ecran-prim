@@ -45,15 +45,25 @@ GitHub Actions les lance sur les pull requests, les pushes sur main et les décl
 
 ## Tests réels sur une preview (facultatifs)
 
-**Attention pour un fork :** la CI authentifiée livrée dans cette révision contient des références spécifiques à l'installation d'origine (sous-domaine Cloudflare et nom du Worker). Elle ne fonctionne pas telle quelle avec votre propre preview. Pour une installation simple, retirer les deux étapes « Attendre le build et définir le Preview de branche » et « Validation API réelle (Cloudflare Access) » de `.github/workflows/ci.yml` dans votre fork, en conservant `npm test`. Le déploiement standard et l'application n'en dépendent pas.
+Les tests API réels sont désactivés par défaut. Un fork peut utiliser la CI hors ligne sans aucun secret ni modification du code.
 
-Pour conserver les tests réels dans son fork :
+Pour les activer :
 
-1. Activer les [Preview Builds](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/) dans Cloudflare, avec la commande de preview adaptée à la configuration proposée par Cloudflare (par exemple `npx wrangler preview` pour Workers Previews).
+1. Activer les [Preview Builds](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/) dans Cloudflare et vérifier que les previews de branche sont accessibles.
 2. Configurer le secret PRIM dans les paramètres runtime de preview.
-3. Protéger les previews avec Cloudflare Access et autoriser un service token via une politique **Service Auth**. Créer les secrets GitHub `CF_ACCESS_CLIENT_ID` et `CF_ACCESS_CLIENT_SECRET` (Settings → Secrets and variables → Actions). Ce sont des identifiants Access, pas la clé PRIM.
-4. Adapter le suffixe de domaine de preview dans `scripts/resolve-preview.js` et la validation de l'URL dans `test/api.test.js` à votre propre Worker. Si le nom du Worker change, adapter aussi le nom du check Cloudflare recherché.
-5. Ouvrir une PR interne pour lancer la CI.
+3. Protéger les previews avec Cloudflare Access et autoriser un service token via une politique **Service Auth**.
+4. Dans GitHub **Settings → Secrets and variables → Actions → Variables**, créer :
+
+| Variable | Valeur |
+| --- | --- |
+| `ENABLE_API_TESTS` | `true` (facultatif, absent = désactivé) |
+| `CF_PREVIEW_SUBDOMAIN` | Votre sous-domaine workers.dev, sans URL ni suffixe (ex. `mon-compte`) |
+| `CF_WORKER_NAME` | Nom du Worker, facultatif (défaut : `ecran-prim`) |
+
+5. Dans l'onglet **Secrets**, créer `CF_ACCESS_CLIENT_ID` et `CF_ACCESS_CLIENT_SECRET` (identifiants Access, pas la clé PRIM).
+6. Ouvrir une PR interne pour lancer la CI. Si les tests sont activés mais la configuration ou les secrets manquent, la CI échoue explicitement.
+
+Pour une exécution locale de `npm run test:api`, fournir les mêmes variables Cloudflare, `WORKER_BASE_URL` (alias HTTPS de branche) et les deux secrets Access dans l'environnement. Aucun identifiant personnel n'est nécessaire dans le code. Les tests refusent les URL de production ou d'un autre sous-domaine.
 
 [Documentation Cloudflare — Previews](https://developers.cloudflare.com/workers/previews/) · [Service tokens Access](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/)
 

@@ -61,3 +61,7 @@ Pour ajouter une ligne à un arrêt, ajouter un service ; pour retirer une carte
 
 - Horaires : [PRIM — Prochains passages, requête unitaire](https://prim.iledefrance-mobilites.fr/apis/idfm-ivtr-requete_unitaire), selon les conditions et la licence applicables à l'API.
 - Référentiel embarqué : [IDFM — Référentiel des lignes](https://data.iledefrance-mobilites.fr/explore/dataset/referentiel-des-lignes/), licence [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Source et date d'extraction dans le fichier généré.
+
+## Licence
+
+Le code applicatif et la documentation originale sont sous [licence MIT](LICENSE). Le référentiel de lignes généré dans `shared/idfm-bus-routes.js` est exclu de la MIT : il reste sous [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), attribution et périmètre détaillés dans [NOTICE-DATA.md](NOTICE-DATA.md). Les données temps réel demeurent soumises aux conditions de PRIM.

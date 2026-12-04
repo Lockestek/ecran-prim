@@ -1,4 +1,5 @@
-// Source : Île-de-France Mobilités, référentiel-des-lignes (bus), ODbL.
+// Source : Île-de-France Mobilités, référentiel-des-lignes (bus), ODbL 1.0.
+// https://opendatacommons.org/licenses/odbl/1-0/ — voir NOTICE-DATA.md (hors MIT).
 // Extraction du 2026-12-04 ; ID_Line converti en route_id GTFS IDFM:C…
 // Inclut les lignes actives et prochainement actives. Ne pas modifier à la main.
 export const IDFM_BUS_ROUTES = [
