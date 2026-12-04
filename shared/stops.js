@@ -2,19 +2,6 @@
 // Valider les références et les directions via /api/libre avant publication.
 export const STOPS = [
   {
-    name: "Institut Notre-Dame",
-    services: [
-      {
-        line: "172", refs: ["IDFM:420278"],
-        directions: ["Hôpital Henri Mondor"]
-      },
-      {
-        line: "192", refs: ["IDFM:420278"],
-        directions: ["Marché International de Rungis"]
-      }
-    ]
-  },
-  {
     name: "Europe",
     services: [
       {
