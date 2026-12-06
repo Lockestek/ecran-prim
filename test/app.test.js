@@ -132,8 +132,8 @@ test("T01 — Configuration des arrêts et unicité", () => {
       const label = stop.name + " / " + service.line;
       assert.ok(text(service.line), "Ligne invalide : " + label);
       assert.ok(resolveBusRoute(service.line, service.route_id), "Ligne non résolue : " + label);
-      assert.ok(Array.isArray(service.refs) && service.refs.length > 0 &&
-        service.refs.every(ref => text(ref) && normalizeRef(ref)), "Référence invalide : " + label);
+      assert.ok(Array.isArray(service.stop_id) && service.stop_id.length > 0 &&
+        service.stop_id.every(ref => text(ref) && normalizeRef(ref)), "Référence invalide : " + label);
       assert.ok(Array.isArray(service.directions) && service.directions.length > 0, "Directions absentes : " + label);
       const names = new Set();
       for (const direction of service.directions) {
@@ -144,7 +144,7 @@ test("T01 — Configuration des arrêts et unicité", () => {
     }
   }
   assert.deepEqual(groupsFromConfig(BOARD_CONFIG), GROUPS);
-  const service = { line: knownLine, refs: ["IDFM:483463"], directions: ["Centre"] };
+  const service = { line: knownLine, stop_id: ["IDFM:483463"], directions: ["Centre"] };
   assert.throws(() => groupsFromConfig({ stops: [{ name: "Test", services: [
     service, { ...service, directions: ["CENTRE"] }
   ] }] }), /CARTE_DUPLIQUEE/);
@@ -175,7 +175,7 @@ test("T02 — Référentiel IDFM et lignes homonymes", () => {
   assert.throws(() => resolveBusRoute("1", "invalide"), /ROUTE_ID_INVALIDE/);
   assert.throws(() => resolveBusRoute("X999999"), /LIGNE_INCONNUE_IDFM/);
   const [a, b] = candidates;
-  const service = { line: "1", refs: ["IDFM:483463"], directions: ["Centre"] };
+  const service = { line: "1", stop_id: ["IDFM:483463"], directions: ["Centre"] };
   const groups = groupsFromConfig({ stops: [{ name: "Test", services: [
     { ...service, route_id: a.route_id }, { ...service, route_id: b.route_id }
   ] }] });

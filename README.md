@@ -26,7 +26,7 @@ Exemple : afficher la ligne 175 à l'arrêt Europe, direction Porte de Saint-Clo
   services: [
     {
       line: "175",
-      refs: ["IDFM:36863"],
+      stop_id: ["IDFM:36863"],
       directions: ["Porte de Saint-Cloud"]
     }
   ]

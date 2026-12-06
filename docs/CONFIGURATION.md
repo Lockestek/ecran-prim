@@ -17,7 +17,7 @@ export const STOPS = [
     services: [
       {
         line: "175",
-        refs: ["IDFM:36863"],
+        stop_id: ["IDFM:36863"],
         directions: ["Porte de Saint-Cloud"]
       }
     ]
@@ -30,7 +30,7 @@ export const STOPS = [
 | `name` | Nom d'arrêt affiché, librement choisi. |
 | `services` | Cartes de bus rattachées à cet arrêt. |
 | `line` | Numéro ou nom court officiel de la ligne, sous forme de chaîne. |
-| `refs` | Tableau des références de quais à interroger. Une référence suffit généralement. |
+| `stop_id` | Tableau des références de quais à interroger. Une référence suffit généralement. |
 | `directions` | Tableau des noms complets de direction observés dans `passages[].directionName`. |
 | `route_id` | Facultatif ; identifiant officiel `IDFM:C...` nécessaire si plusieurs lignes portent le même numéro. |
 
@@ -44,12 +44,12 @@ Ajouter un autre arrêt en insérant un objet dans `STOPS`, ou une autre ligne e
   services: [
     {
       line: "175",
-      refs: ["IDFM:36863"],
+      stop_id: ["IDFM:36863"],
       directions: ["Porte de Saint-Cloud"]
     },
     {
       line: "178",
-      refs: ["IDFM:36863"],
+      stop_id: ["IDFM:36863"],
       directions: ["La Défense"]
     }
   ]
@@ -65,7 +65,7 @@ Les deux cartes interrogent le même quai : une seule requête est envoyée au W
 | Supprimer une carte | Retirer son objet dans `services`. |
 | Supprimer un arrêt entier | Retirer son objet dans `STOPS`. |
 | Changer de direction | Remplacer la valeur dans `directions`. |
-| Changer de quai | Remplacer la référence dans `refs`. |
+| Changer de quai | Remplacer la référence dans `stop_id`. |
 | Modifier l'ordre | Déplacer les objets dans les tableaux. |
 
 Si un arrêt n'a plus de service, retirer son bloc entier. Enregistrer avec **Commit changes**. Sur un Worker connecté à GitHub, un commit sur la branche de production déclenche un nouveau déploiement. Attendre la réussite du build et recharger l'écran.
