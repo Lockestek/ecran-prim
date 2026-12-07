@@ -74,3 +74,5 @@ Pour une exécution locale de `npm run test:api`, fournir les mêmes variables C
 ## Avant de publier un changement
 
 Vérifier la CI, le build Cloudflare, puis les directions et l'affichage réel sur le Worker. Les tests ne certifient pas les horaires prédits ni les emplacements physiques.
+
+Une PR interne permet de vérifier ensemble les tests hors ligne, le build de preview et les appels API authentifiés.
