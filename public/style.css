@@ -117,3 +117,11 @@ button:disabled { opacity: .65; cursor: wait; }
   }
 }
 @media (max-width: 360px) { .last-updated { font-size: .7rem; } }
+
+/* Attribution discrète, indépendante des alertes et du bandeau mobile. */
+.compliance { margin-top: 24px; padding-top: 12px; border-top: 1px solid #223247; color: #74869b; font-size: .75rem; line-height: 1.55; text-align: center; }
+.compliance summary { cursor: pointer; min-height: 44px; padding: 12px 0; overflow-wrap: anywhere; }
+.compliance a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.compliance summary:hover, .compliance a:hover { color: #f6f8ff; }
+.compliance summary:focus-visible, .compliance a:focus-visible { outline: 2px solid #a4caff; outline-offset: 3px; }
+.compliance p { max-width: 760px; margin: 8px auto; text-align: left; }
