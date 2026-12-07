@@ -4,6 +4,14 @@ Un tableau d'affichage personnalisable des prochains passages de bus en Île-de-
 
 Projet indépendant, non affilié à Île-de-France Mobilités. Les horaires sont des estimations fournies par PRIM et ne sont pas garantis.
 
+## Aperçu
+
+Illustrations de l'interface sur ordinateur et mobile (horaires fictifs).
+
+![Écran PRIM — aperçu ordinateur, trois colonnes et attribution repliée](docs/images/preview-desktop.svg)
+
+<p align="center"><img src="docs/images/preview-mobile.svg" alt="Écran PRIM — aperçu mobile, cartes empilées et bandeau fixe" width="300"></p>
+
 ## Démarrer en trois étapes
 
 | Étape | Action |
