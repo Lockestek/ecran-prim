@@ -5,11 +5,11 @@ export const STOPS = [
     name: "Europe",
     services: [
       {
-        line: "175", refs: ["IDFM:36863"],
+        line: "175", stop_id: ["IDFM:36863"],
         directions: ["Porte de Saint-Cloud"]
       },
       {
-        line: "178", refs: ["IDFM:36863"],
+        line: "178", stop_id: ["IDFM:36863"],
         directions: ["La Défense"]
       }
     ]
@@ -18,11 +18,11 @@ export const STOPS = [
     name: "Plaisance",
     services: [
       {
-        line: "163", refs: ["IDFM:483464"],
+        line: "163", stop_id: ["IDFM:483464"],
         directions: ["Porte de Clichy"]
       },
       {
-        line: "163", refs: ["IDFM:26967"],
+        line: "163", stop_id: ["IDFM:26967"],
         directions: ["Nanterre - Préfecture RER"]
       }
     ]
@@ -31,7 +31,7 @@ export const STOPS = [
     name: "Soljenitsyne",
     services: [
       {
-        line: "175", refs: ["IDFM:37781"],
+        line: "175", stop_id: ["IDFM:37781"],
         directions: ["Les Bruyères"]
       }
     ]

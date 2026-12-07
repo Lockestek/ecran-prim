@@ -57,7 +57,7 @@ function report(t, data) {
     (data.passages.length === 0 ? " (aucun passage observé, pas une erreur API)" : ""));
 }
 
-const quays = new Set(GROUPS.flatMap(group => group.refs.map(normalizeRef)));
+const quays = new Set(GROUPS.flatMap(group => group.stop_id.map(normalizeRef)));
 
 test("T10 — API réelle : configuration de la preview conforme au commit", async () => {
   const data = await get("/api/config");

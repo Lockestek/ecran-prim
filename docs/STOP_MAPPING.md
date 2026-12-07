@@ -60,7 +60,7 @@ Exemple : bus 175, arrêt Europe, direction Porte de Saint-Cloud.
 ```js
 {
   line: "175",
-  refs: ["IDFM:36863"],
+  stop_id: ["IDFM:36863"],
   directions: ["Porte de Saint-Cloud"]
 }
 ```

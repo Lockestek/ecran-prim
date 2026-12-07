@@ -39,7 +39,7 @@ function el(tag, className, text) {
 // Configuration des cartes transmise par /api/config.
 // Le navigateur utilise /api/libre (quai entier), puis filtre la ligne et le sens.
 function refsFor(group) {
-  return Array.isArray(group.refs) ? [...new Set(group.refs.filter(Boolean))] : [];
+  return Array.isArray(group.stop_id) ? [...new Set(group.stop_id.filter(Boolean))] : [];
 }
 async function getJSON(path) {
   const response = await fetch(path, { cache: "no-store" });

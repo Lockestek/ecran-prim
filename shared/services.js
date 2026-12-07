@@ -19,7 +19,7 @@ export function groupsFromConfig(config) {
     const route = resolveBusRoute(service.line, service.route_id);
     const key = JSON.stringify([
       route.route_id,
-      [...new Set(service.refs)].sort(),
+      [...new Set(service.stop_id)].sort(),
       [...new Set(service.directions.map(normalizeDirectionName))].sort()
     ]);
     if (seen.has(key)) throw new Error("CARTE_DUPLIQUEE: " + key);
